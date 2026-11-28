@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paper Pop-Up Christmas Card</title>
+<meta name="description" content="An interactive 3D white-paper pop-up Christmas greeting card.">
+<style>
+  :root {
+    --W: 520px;
+    --H: calc(var(--W) * 0.7);
+    --p0: #fdfcfb;
+    --p1: #f5f2eb;
+    --p2: #eae4d7;
+    --line: #d6ccb8;
+    --ink: #5a3826;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .58  0 0 0 0 .52  0 0 0 0 .43  0 0 0 .28 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+             url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.012 .03' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .7  0 0 0 0 .64  0 0 0 0 .52  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 196, 120, .16), transparent 70%),
+      radial-gradient(ellipse at 50% 35%, #4a2c1c 0%, #2a170e 55%, #120906 100%);
+    background-color: #1a0e09;
+    color: #f3e9d6;
+    font-family: Georgia, "Times New Roman", serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---------- Stage & camera ---------- */
+  #stage {
+    position: fixed; inset: 0;
+    perspective: calc(var(--W) * 2.6);
+    perspective-origin: 50% 38%;
+    touch-action: none;
+    cursor: grab;
+    outline: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  #stage.dragging { cursor: grabbing; }
+  #stage:focus-visible::after {
+    content: ""; position: absolute; inset: 8px; border: 1px dashed rgba(255, 230, 180, .35); border-radius: 12px; pointer-events: none;
+  }
+  #cam {
+    position: absolute; left: 50%; top: 50%;
+    width: var(--W); height: var(--H);
+    margin-left: calc(var(--W) / -2); margin-top: calc(var(--H) / -2);
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .tshadow {
+    position: absolute; inset: 1.5%;
+    transform: translateZ(-3px);
+    border-radius: 6px;
+    box-shadow: 0 0 calc(var(--W) * .05) rgba(0, 0, 0, .45), 0 calc(var(--W) * .03) calc(var(--W) * .14) rgba(0, 0, 0, .55);
+  }
+  .paper {
+    background-color: var(--p0);
+    background-image: var(--grain);
+    background-blend-mode: multiply;
+  }
+
+  /* ---------- Base (bottom flap) ---------- */
+  #base {
+    position: absolute; inset: 0;
+    transform-style: preserve-3d;
+    border-radius: 2px 2px 4px 4px;
+    box-shadow: inset 0 0 0 1px rgba(150, 128, 96, .22), inset 0 -10px 40px rgba(170, 146, 104, .16);
+  }
+  #base > svg.decor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .decal { position: absolute; pointer-events: none; transform: translateZ(.15px); }
+  .base-shade {
+    position: absolute; inset: 0; pointer-events: none; transform: translateZ(.25px);
+    background: linear-gradient(to bottom, rgba(70, 45, 25, .55), rgba(70, 45, 25, .2) 45%, rgba(70, 45, 25, 0) 90%);
+  }
+
+  /* ---------- Pop-up pieces ---------- */
+  .pop {
+    position: absolute;
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .pop .face, .pop .back, .pop .plane {
+    position: absolute; inset: 0;
+  }
+  .pop .face, .pop .back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .pop .back { transform: rotateY(180deg); }
+  .pop svg, .layer svg {
+    display: block; width: 100%; height: 100%; overflow: visible;
+    filter: drop-shadow(0 1px .6px rgba(96, 72, 44, .42)) drop-shadow(0 3px 5px rgba(60, 40, 20, .16));
+  }
+  .pop .back svg [fill]:not([fill="none"]) { fill: #ece5d7; }
+  .pop .back svg [stroke]:not([stroke="none"]) { stroke: #e6dece; }
+  .pop .back .glow, .pop .back .ink { display: none; }
+
+  /* ---------- Cover (top panel) ---------- */
+  #cover {
+    position: absolute; left: 0; top: -100%; width: 100%; height: 100%;
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+  }
+  #cover .inner {
+    position: absolute; inset: 0;
+    transform-style: preserve-3d;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  #cover .skybg {
+    position: absolute; inset: 0;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 4px 4px 2px 2px;
+    background-color: var(--p1);
+    background-image: var(--grain), linear-gradient(to bottom, #f3efe6, #f8f5ef 60%, #fbf9f5);
+    box-shadow: inset 0 0 0 1px rgba(150, 128, 96, .22), inset 0 0 60px rgba(160, 136, 96, .14);
+  }
+  #cover .skybg > svg.sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .layer {
+    position: absolute; inset: 0; pointer-events: none;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .inner .shade {
+    position: absolute; inset: 0; transform: translateZ(1.6px); pointer-events: none;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: linear-gradient(to top, rgba(60, 38, 20, .7), rgba(60, 38, 20, .35));
+  }
+  #cover .outer {
+    position: absolute; inset: 0;
+    transform: rotateX(180deg) translateZ(.6px);
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 2px 2px 4px 4px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(150, 128, 96, .25);
+  }
+  .outer .backing {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 50% 39%, #fff4cc 0%, #f7c75e 11%, #e5903c 20%, #b8292f 32%, #8c1621 52%, #4b0a12 100%);
+  }
+  .outer .backing::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255, 230, 160, .35) .6px, transparent 1.2px);
+    background-size: 7px 7px; mix-blend-mode: screen; opacity: .5;
+  }
+  .outer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .outer svg.mid { filter: drop-shadow(0 1px .8px rgba(50, 8, 10, .6)) drop-shadow(0 4px 6px rgba(40, 6, 8, .4)); }
+  .outer svg.top { filter: drop-shadow(0 1.2px .8px rgba(50, 8, 10, .65)) drop-shadow(0 5px 9px rgba(40, 6, 8, .4)); }
+
+  /* ---------- Handwritten message ---------- */
+  .msg {
+    position: absolute; left: 9%; right: 9%; top: 69.5%; bottom: 4%;
+    transform: translateZ(.3px);
+    display: flex; flex-direction: column; justify-content: center;
+    font-family: "Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", "Lucida Handwriting", "Brush Script MT", "URW Chancery L", "Z003", cursive;
+    color: var(--ink);
+    text-align: center;
+    pointer-events: none;
+    text-shadow: 0 .5px 0 rgba(255, 255, 255, .6);
+  }
+  .msg .line {
+    font-size: calc(var(--W) * .041);
+    line-height: 1.22;
+    clip-path: inset(-30% 100% -30% 0);
+    transition: clip-path 1.5s cubic-bezier(.45, .1, .35, 1);
+  }
+  .msg .sig {
+    font-size: calc(var(--W) * .036);
+    text-align: right;
+    margin-top: .25em;
+    padding-right: 4%;
+  }
+  .written .msg .line { clip-path: inset(-30% -5% -30% 0); }
+
+  /* ---------- Glows ---------- */
+  .glow { animation: flicker 4s ease-in-out infinite; }
+  .twinkle { animation: twinkle 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .bob { animation: bob 5s ease-in-out infinite; }
+  @keyframes flicker { 0%, 100% { opacity: .95; } 30% { opacity: .75; } 55% { opacity: 1; } 75% { opacity: .82; } }
+  @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.7); } }
+  @keyframes bob { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(6px, -9px); } }
+
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+
+  /* ---------- UI ---------- */
+  .hint {
+    position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 5;
+    text-align: center; font-style: italic; font-size: 15px; letter-spacing: .02em;
+    color: rgba(250, 236, 210, .78); pointer-events: none; transition: opacity .8s;
+  }
+  .hint.hide { opacity: 0; }
+  .controls {
+    position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  }
+  .controls button, .editor button {
+    font: 14px/1 Georgia, "Times New Roman", serif;
+    color: #fbf3e2;
+    background: rgba(253, 248, 238, .08);
+    border: 1px solid rgba(253, 240, 214, .28);
+    border-radius: 999px;
+    padding: 11px 16px; min-height: 40px;
+    cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: background .2s, border-color .2s, transform .1s;
+  }
+  .controls button:hover { background: rgba(253, 248, 238, .16); border-color: rgba(253, 240, 214, .5); }
+  .controls button:active { transform: translateY(1px); }
+  .controls button:focus-visible, .editor button:focus-visible { outline: 2px solid #f3c766; outline-offset: 2px; }
+  .controls button[aria-pressed="false"] { opacity: .6; }
+
+  .editor {
+    position: fixed; z-index: 7;
+    right: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
+    width: min(330px, calc(100vw - 32px));
+    padding: 18px;
+    color: var(--ink);
+    border-radius: 10px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 0 0 1px rgba(150, 128, 96, .3);
+  }
+  .editor[hidden] { display: none; }
+  .editor h2 { margin: 0 0 10px; font-size: 18px; font-weight: normal; font-style: italic; }
+  .editor label { display: block; font-size: 13px; margin: 10px 0 4px; letter-spacing: .02em; }
+  .editor textarea, .editor input {
+    width: 100%; font: 16px/1.35 "Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", cursive;
+    color: var(--ink); background: rgba(255, 255, 255, .7);
+    border: 1px solid #d9cdb6; border-radius: 6px; padding: 8px 10px; resize: vertical;
+  }
+  .editor textarea:focus, .editor input:focus { outline: 2px solid #e2b350; outline-offset: 0; }
+  .editor .row { display: flex; gap: 8px; margin-top: 14px; }
+  .editor button { color: var(--ink); background: #f1e9d8; border-color: #d4c5a8; flex: 1; backdrop-filter: none; }
+  .editor button:hover { background: #ebdfc6; }
+  .editor .note { font-size: 12px; margin: 10px 0 0; min-height: 1em; opacity: .8; word-break: break-all; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow, .twinkle, .bob { animation: none; }
+    .msg .line { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Shared SVG definitions (filters & gradients referenced by every inline SVG) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="glow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <filter id="bigglow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <filter id="paper" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .42  .22 0 0 0 -.06" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gc"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gc"/></feMerge>
+    </filter>
+    <radialGradient id="winG" cx="50%" cy="60%" r="70%">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset=".55" stop-color="#ffd273"/>
+      <stop offset="1" stop-color="#f0a33f"/>
+    </radialGradient>
+    <radialGradient id="moonG" cx="45%" cy="42%" r="60%">
+      <stop offset="0" stop-color="#fffbe8"/>
+      <stop offset=".6" stop-color="#ffe7a6"/>
+      <stop offset="1" stop-color="#f6c25e"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<p class="hint" id="hint">Click the card, or drag it upward, to open</p>
+
+<main id="stage" tabindex="0" role="button" aria-label="Christmas pop-up card. Press Enter or Space to open or close." aria-pressed="false">
+  <div id="cam">
+    <div class="tshadow"></div>
+    <div id="base" class="paper">
+      <svg class="decor" id="baseDecor" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <!-- pop-up pieces, decals and message are inserted here -->
+      <div class="msg" id="msg" aria-live="polite"></div>
+      <div class="base-shade" id="baseShade"></div>
+    </div>
+    <div id="cover">
+      <div class="inner" id="inner">
+        <div class="skybg"><svg class="sky" id="sky" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        <div class="shade" id="innerShade"></div>
+      </div>
+      <div class="outer" id="outer">
+        <div class="backing"></div>
+        <svg class="mid" id="coverMid" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <svg class="top" id="coverTop" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+    </div>
+  </div>
+</main>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<nav class="controls" aria-label="Card controls">
+  <button id="toggleBtn" type="button">Open card</button>
+  <button id="replayBtn" type="button">↻ Replay fold</button>
+  <button id="snowBtn" type="button" aria-pressed="true">❄ Snow</button>
+  <button id="editBtn" type="button" aria-expanded="false" aria-controls="editor">✎ Edit message</button>
+</nav>
+
+<aside class="editor paper" id="editor" hidden aria-label="Edit greeting">
+  <h2>Write your greeting</h2>
+  <label for="msgIn">Message (up to 3 lines)</label>
+  <textarea id="msgIn" rows="3" maxlength="160"></textarea>
+  <label for="fromIn">Signed</label>
+  <input id="fromIn" type="text" maxlength="48">
+  <div class="row">
+    <button id="copyBtn" type="button">Copy share link</button>
+    <button id="doneBtn" type="button">Done</button>
+  </div>
+  <p class="note" id="edNote"></p>
+</aside>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     Palette & helpers
+     ========================================================= */
+  const P0 = '#fdfcfb', P1 = '#f5f2eb', P2 = '#eae4d7', LN = '#d6ccb8', RIB = '#d8b46a';
+  const f = n => (Math.round(n * 10) / 10).toString();
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOutBack = t => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const smooth = t => t * t * (3 - 2 * t);
+  function rng(seed) { // mulberry32
+    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const delay = r => `style="animation-delay:-${f(r() * 4)}s"`;
+
+  /* =========================================================
+     Paper-art generators (return SVG markup strings)
+     ========================================================= */
+
+  // Tiered pine silhouette with scored chevrons.
+  function pine(cx, by, w, h, tiers = 4, fill = P1, score = true) {
+    const th = h * .08, top = by - h, body = h - th, seg = body / tiers;
+    const R = [[cx, top]];
+    const halves = [];
+    for (let i = 1; i <= tiers; i++) {
+      const yb = top + seg * i, half = w / 2 * (.32 + .68 * i / tiers);
+      halves.push([half, yb]);
+      R.push([cx + half, yb]);
+      if (i < tiers) R.push([cx + half * .46, yb - seg * .12]);
+    }
+    R.push([cx + w * .055, by - th], [cx + w * .055, by]);
+    const L = R.slice(1).reverse().map(([x, y]) => [2 * cx - x, y]);
+    const pts = R.concat(L);
+    let s = `<path d="M${pts.map(p => f(p[0]) + ',' + f(p[1])).join('L')}Z" fill="${fill}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
+    if (score) {
+      let d = '';
+      halves.forEach(([half, yb], i) => {
+        if (i === 0) return;
+        d += `M${f(cx - half * .4)},${f(yb - seg * .2)}L${f(cx)},${f(yb - seg * .62)}L${f(cx + half * .4)},${f(yb - seg * .2)}`;
+      });
+      d += `M${f(cx)},${f(top + seg * .5)}V${f(by - th - seg * .3)}`;
+      s += `<path class="ink" d="${d}" fill="none" stroke="${LN}" stroke-width=".7" opacity=".8"/>`;
+    }
+    return s;
+  }
+
+  // Wavy snow ground strip.
+  function ground(w, h, y, amp, step, r, fill = P0) {
+    let d = `M0,${h}L0,${f(y)}`, x = 0;
+    while (x < w - 1) {
+      const nx = Math.min(w, x + step * (.7 + r() * .6));
+      d += `Q${f((x + nx) / 2)},${f(y - amp * (.35 + r()))} ${f(nx)},${f(y)}`;
+      x = nx;
+    }
+    return `<path d="${d}L${w},${h}Z" fill="${fill}" stroke="${LN}" stroke-width=".8"/>`;
+  }
+
+  // Lit window "cut-out" with warm glow behind it.
+  function win(x, y, w, h, r, arched = false) {
+    const shape = arched
+      ? `d="M${f(x)},${f(y + h)}V${f(y + w / 2)}A${f(w / 2)},${f(w / 2)} 0 0 1 ${f(x + w)},${f(y + w / 2)}V${f(y + h)}Z"`
+      : `d="M${f(x)},${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z"`;
+    return `<g class="glow" ${delay(r)}><path ${shape} fill="#ffb347" filter="url(#glow)"/></g>` +
+      `<path ${shape} fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>` +
+      `<path d="M${f(x + w / 2)},${f(y + (arched ? w * .2 : 0))}V${f(y + h)}M${f(x)},${f(y + h * .55)}H${f(x + w)}" stroke="${P1}" stroke-width="1.6" fill="none"/>` +
+      `<path d="M${f(x - 2)},${f(y + h)}h${f(w + 4)}v3h${f(-w - 4)}Z" fill="${P0}" stroke="${LN}" stroke-width=".6"/>`;
+  }
+
+  function lamp(x, by, h, r) {
+    return `<path d="M${x},${by}V${by - h}" stroke="${P1}" stroke-width="3.2" fill="none"/>` +
+      `<path class="ink" d="M${x},${by}V${by - h}" stroke="${LN}" stroke-width=".6" fill="none"/>` +
+      `<g class="glow" ${delay(r)}><circle cx="${x}" cy="${by - h - 7}" r="11" fill="#ffb347" filter="url(#bigglow)"/></g>` +
+      `<path d="M${x - 6},${by - h}L${x - 4},${by - h - 14}H${x + 4}L${x + 6},${by - h}Z" fill="url(#winG)" stroke="${LN}" stroke-width=".7"/>` +
+      `<path d="M${x - 7},${by - h - 14}L${x},${by - h - 20}L${x + 7},${by - h - 14}Z" fill="${P0}" stroke="${LN}" stroke-width=".7"/>`;
+  }
+
+  function cottage(x, by, w, h, rh, r, o = {}) {
+    const cx = x + w / 2, ey = by - h, chx = x + w * (o.chim ?? .66), cw = w * .13;
+    let s = '';
+    s += `<rect x="${f(chx)}" y="${f(ey - rh * .95)}" width="${f(cw)}" height="${f(rh * .95)}" fill="${P2}" stroke="${LN}" stroke-width=".8"/>`;
+    s += `<rect x="${f(chx - 2.5)}" y="${f(ey - rh * .95 - 4)}" width="${f(cw + 5)}" height="7" rx="3.5" fill="${P0}" stroke="${LN}" stroke-width=".7"/>`;
+    s += `<rect x="${f(x)}" y="${f(ey)}" width="${f(w)}" height="${f(h)}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
+    let d = '';
+    for (let yy = ey + 10; yy < by - 3; yy += 10) d += `M${f(x + 3)},${f(yy)}H${f(x + w - 3)}`;
+    s += `<path class="ink" d="${d}" stroke="${LN}" stroke-width=".55" opacity=".55" fill="none"/>`;
+    s += `<path d="M${f(x - w * .13)},${f(ey + 6)}L${f(cx)},${f(ey - rh)}L${f(x + w * 1.13)},${f(ey + 6)}Q${f(cx)},${f(ey + 1)} ${f(x - w * .13)},${f(ey + 6)}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
+    s += `<path class="ink" d="M${f(x - w * .02)},${f(ey - 1)}L${f(cx)},${f(ey - rh + 13)}L${f(x + w * 1.02)},${f(ey - 1)}" fill="none" stroke="${LN}" stroke-width=".6"/>`;
+    // attic round window
+    const ar = rh * .11;
+    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${f(ey - rh * .36)}" r="${f(ar)}" fill="#ffb347" filter="url(#glow)"/></g>`;
+    s += `<circle cx="${f(cx)}" cy="${f(ey - rh * .36)}" r="${f(ar)}" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>`;
+    s += `<path d="M${f(cx - ar)},${f(ey - rh * .36)}H${f(cx + ar)}M${f(cx)},${f(ey - rh * .36 - ar)}V${f(ey - rh * .36 + ar)}" stroke="${P1}" stroke-width="1.2"/>`;
+    // windows & door
+    const ww = w * .2, wh = h * .3, wy = ey + h * .2;
+    s += win(x + w * .09, wy, ww, wh, r);
+    s += win(x + w * .71, wy, ww, wh, r);
+    const dw = w * .2, dh = h * .46, dx = cx - dw / 2;
+    s += `<path d="M${f(dx)},${by}V${f(by - dh + dw / 2)}A${f(dw / 2)},${f(dw / 2)} 0 0 1 ${f(dx + dw)},${f(by - dh + dw / 2)}V${by}Z" fill="${P2}" stroke="${LN}" stroke-width=".8"/>`;
+    s += `<circle cx="${f(cx)}" cy="${f(by - dh * .62)}" r="${f(dw * .26)}" fill="none" stroke="${RIB}" stroke-width="1.6"/>`;
+    // snow on eave
+    s += `<path d="M${f(x - w * .13)},${f(ey + 6)}q${f(w * .08)},6 ${f(w * .16)},1 q${f(w * .06)},5 ${f(w * .12)},0" fill="${P0}" stroke="${LN}" stroke-width=".6"/>`;
+    return s;
+  }
+
+  function church(x, by, w, h, rh, tw, th, sh, r) {
+    const cx = x + w / 2, ey = by - h, tx = cx - tw / 2, ty = by - th;
+    let s = '';
+    s += `<rect x="${x}" y="${ey}" width="${w}" height="${h}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
+    s += `<path d="M${f(x - 10)},${ey + 5}L${f(cx)},${f(ey - rh)}L${f(x + w + 10)},${ey + 5}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
+    s += win(x + 10, ey + 26, 15, 40, r, true);
+    s += win(x + w - 25, ey + 26, 15, 40, r, true);
+    // tower
+    s += `<rect x="${f(tx)}" y="${ty}" width="${tw}" height="${th}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
+    s += `<path class="ink" d="M${f(tx + 4)},${ty + 6}H${f(tx + tw - 4)}M${f(tx + 4)},${ty + 52}H${f(tx + tw - 4)}" stroke="${LN}" stroke-width=".6" fill="none"/>`;
+    s += win(cx - 8, ty + 13, 16, 30, r, true);
+    // spire
+    s += `<path d="M${f(tx - 5)},${ty + 2}L${f(cx)},${ty - sh}L${f(tx + tw + 5)},${ty + 2}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
+    s += `<path class="ink" d="M${f(cx)},${ty - sh + 10}V${ty - 2}" stroke="${LN}" stroke-width=".6" fill="none"/>`;
+    s += `<path d="M${f(cx)},${ty - sh - 15}V${ty - sh + 2}M${f(cx - 6)},${ty - sh - 9}H${f(cx + 6)}" stroke="${P1}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${ty - sh - 9}" r="5" fill="#ffc861" filter="url(#glow)"/></g>`;
+    // rose window
+    const ry = ty + 72, rr = 12;
+    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${ry}" r="${rr + 2}" fill="#ffb347" filter="url(#glow)"/></g>`;
+    s += `<circle cx="${f(cx)}" cy="${ry}" r="${rr}" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>`;
+    let sp = '';
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; sp += `M${f(cx)},${ry}L${f(cx + Math.cos(a) * rr)},${f(ry + Math.sin(a) * rr)}`; }
+    s += `<path d="${sp}" stroke="${P1}" stroke-width="1.3"/><circle cx="${f(cx)}" cy="${ry}" r="3" fill="${P1}"/>`;
+    // door
+    const dw = 22, dh = 40;
+    s += `<g class="glow" ${delay(r)}><path d="M${f(cx - dw / 2)},${by}V${by - dh + dw / 2}A${dw / 2},${dw / 2} 0 0 1 ${f(cx + dw / 2)},${by - dh + dw / 2}V${by}Z" fill="#ffb347" filter="url(#glow)"/></g>`;
+    s += `<path d="M${f(cx - dw / 2)},${by}V${by - dh + dw / 2}A${dw / 2},${dw / 2} 0 0 1 ${f(cx + dw / 2)},${by - dh + dw / 2}V${by}Z" fill="url(#winG)" stroke="${LN}" stroke-width=".7"/>`;
+    s += `<path d="M${f(cx)},${by - dh}V${by}" stroke="${P2}" stroke-width="1.4"/>`;
+    return s;
+  }
+
+  // Reindeer, local coords: ground at y=0, facing right.
+  function deer(x, by, s, r, pose = 0) {
+    const legs = pose
+      ? 'M20,-34L32,-26L42,-28M13,-34L22,-22L30,-20M-18,-34L-32,-30L-44,-34M-12,-34L-24,-24L-36,-22'
+      : 'M20,-34L27,-17L24,0M13,-34L11,-16L15,0M-18,-34L-27,-18L-24,0M-12,-34L-8,-17L-12,0';
+    return `<g transform="translate(${f(x)},${f(by)}) scale(${s})">` +
+      `<path d="${legs}" fill="none" stroke="${P1}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<ellipse cx="-29" cy="-47" rx="5.5" ry="3.2" transform="rotate(-30 -29 -47)" fill="${P0}"/>` +
+      `<ellipse cx="0" cy="-40" rx="30" ry="12.5" fill="${P1}"/>` +
+      `<path d="M14,-44Q32,-50 37,-70" fill="none" stroke="${P1}" stroke-width="11" stroke-linecap="round"/>` +
+      `<ellipse cx="45" cy="-72" rx="10.5" ry="6" transform="rotate(20 45 -72)" fill="${P1}"/>` +
+      `<path d="M35,-77l-9,-5l5,8z" fill="${P1}"/>` +
+      `<path d="M37,-77C33,-88 34,-96 28,-106M34,-90L25,-94M33,-98L38,-105M41,-78C43,-90 48,-96 46,-109M45,-92L53,-94M47,-100L41,-105" fill="none" stroke="${P1}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path class="ink" d="M-24,-33Q0,-26 22,-34M22,-52Q28,-58 31,-66" fill="none" stroke="${LN}" stroke-width=".8"/>` +
+      `<circle class="ink" cx="48" cy="-74" r="1.1" fill="${LN}"/>` +
+      `<g class="glow" ${delay(r)}><circle cx="24" cy="-50" r="4" fill="#ffc861" filter="url(#glow)"/></g>` +
+      `<circle cx="24" cy="-50" r="2.6" fill="url(#winG)"/>` +
+      `</g>`;
+  }
+
+  // Sleigh, local coords: ground at y=0, front at right.
+  function sleigh(x, by, s, r) {
+    return `<g transform="translate(${f(x)},${f(by)}) scale(${s})">` +
+      `<path d="M10,0H150Q180,0 182,-18Q183,-30 172,-29Q164,-28 167,-21M10,0Q0,0 2,-9" fill="none" stroke="${P1}" stroke-width="5" stroke-linecap="round"/>` +
+      `<path d="M40,0V-19M120,0V-19" stroke="${P1}" stroke-width="4"/>` +
+      `<rect x="56" y="-88" width="26" height="24" fill="${P0}" stroke="${LN}" stroke-width=".8"/>` +
+      `<path d="M69,-88V-64M56,-76H82" stroke="${RIB}" stroke-width="2"/>` +
+      `<path d="M69,-88q-8,-8 -10,-1q5,3 10,1q8,-8 10,-1q-5,3 -10,1" fill="none" stroke="${RIB}" stroke-width="1.4"/>` +
+      `<rect x="84" y="-100" width="30" height="36" fill="${P1}" stroke="${LN}" stroke-width=".8"/>` +
+      `<path d="M99,-100V-64M84,-84H114" stroke="${RIB}" stroke-width="2"/>` +
+      `<path d="M112,-64C104,-80 110,-98 124,-96C138,-98 142,-80 136,-64Z" fill="${P2}" stroke="${LN}" stroke-width=".8"/>` +
+      `<path d="M18,-18C8,-50 14,-86 34,-88C44,-89 46,-76 40,-70C52,-64 112,-64 128,-64C146,-64 150,-46 160,-42C172,-38 180,-50 172,-58C190,-52 186,-20 156,-18Z" fill="${P1}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>` +
+      `<path class="ink" d="M38,-30C60,-50 104,-50 132,-32M148,-30c6,-7 15,-2 10,6M28,-30c-4,-18 0,-36 8,-44" fill="none" stroke="${LN}" stroke-width=".8"/>` +
+      `<path d="M172,-58V-70" stroke="${P1}" stroke-width="2"/>` +
+      `<g class="glow" ${delay(r)}><circle cx="172" cy="-76" r="9" fill="#ffb347" filter="url(#bigglow)"/></g>` +
+      `<rect x="168" y="-81" width="8" height="10" rx="1.5" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>` +
+      `<path d="M167,-81L172,-86L177,-81Z" fill="${P0}" stroke="${LN}" stroke-width=".6"/>` +
+      `</g>`;
+  }
+
+  // Six-armed snowflake as a stroke path.
+  function flake(cx, cy, r, o = {}) {
+    const br = o.branches || [[.38, .32], [.62, .25], [.84, .14]];
+    let d = '';
+    for (let k = 0; k < 6; k++) {
+      const a = (k * 60 - 90 + (o.rot || 0)) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+      const i0 = o.inner || 0;
+      d += `M${f(cx + ux * r * i0)},${f(cy + uy * r * i0)}L${f(cx + ux * r)},${f(cy + uy * r)}`;
+      for (const [t, l] of br) {
+        for (const sg of [-1, 1]) {
+          const bx = cx + ux * t * r, by = cy + uy * t * r, b = a + sg * 55 * Math.PI / 180;
+          d += `M${f(bx)},${f(by)}L${f(bx + Math.cos(b) * l * r)},${f(by + Math.sin(b) * l * r)}`;
+        }
+      }
+    }
+    if (o.hex) {
+      const hr = o.hex * r;
+      for (let k = 0; k <= 6; k++) {
+        const a = (k * 60 - 60 + (o.rot || 0)) * Math.PI / 180;
+        d += (k ? 'L' : 'M') + f(cx + Math.cos(a) * hr) + ',' + f(cy + Math.sin(a) * hr);
+      }
+    }
+    return d;
+  }
+
+  const star4 = (x, y, r) => `M${f(x)},${f(y - r)}Q${f(x)},${f(y)} ${f(x + r)},${f(y)}Q${f(x)},${f(y)} ${f(x)},${f(y + r)}Q${f(x)},${f(y)} ${f(x - r)},${f(y)}Q${f(x)},${f(y)} ${f(x)},${f(y - r)}Z`;
+  function star5(x, y, r) {
+    let d = '';
+    for (let k = 0; k < 10; k++) {
+      const a = (k * 36 - 90) * Math.PI / 180, rr = k % 2 ? r * .45 : r;
+      d += (k ? 'L' : 'M') + f(x + Math.cos(a) * rr) + ',' + f(y + Math.sin(a) * rr);
+    }
+    return d + 'Z';
+  }
+
+  /* ---------- Pop-up piece artwork ---------- */
+  function forestArt(VW, VH) {
+    const r = rng(11);
+    let back = '', front = '';
+    for (let i = 0; i < 10; i++) {
+      const cx = 30 + i * (VW - 60) / 9 + (r() - .5) * 26;
+      const h = 150 + r() * 80;
+      back += pine(cx, VH - 14, h * .5, h, 4, P2);
+    }
+    const fronts = [70, 165, 255, 350, 450, 548, 645, 735, 830];
+    fronts.forEach((cx, i) => {
+      const h = Math.min(VH - 22, 390 - Math.abs(cx - VW / 2) * .42 + (r() - .5) * 50);
+      front += pine(cx + (r() - .5) * 20, VH - 12, h * .44, h, 5, P1);
+    });
+    return `<g filter="url(#paper)">${back}${front}${ground(VW, VH, VH - 22, 12, 55, r)}</g>`;
+  }
+
+  function villageArt(VW, VH) {
+    const r = rng(23), by = VH - 22;
+    let s = '';
+    s += pine(26, by + 4, 48, 128, 3, P2) + pine(694, by + 4, 46, 120, 3, P2) + pine(418, by + 2, 38, 96, 3, P2) + pine(162, by, 34, 84, 3, P2);
+    s += cottage(42, by, 104, 92, 62, r);
+    s += cottage(178, by, 84, 72, 50, r, { chim: .2 });
+    s += church(278, by, 124, 100, 56, 46, 188, 82, r);
+    s += cottage(438, by, 98, 86, 58, r);
+    s += cottage(570, by, 88, 68, 50, r, { chim: .22 });
+    s += lamp(160, by + 2, 56, r) + lamp(420, by + 2, 60, r) + lamp(672, by + 2, 52, r);
+    // fence
+    let fp = '';
+    for (let x = 92; x <= 140; x += 12) fp += `M${x},${by + 6}V${by - 16}`;
+    s += `<path d="${fp}M88,${by - 10}H144" stroke="${P1}" stroke-width="3.2" fill="none"/>`;
+    s += ground(VW, VH, by + 4, 9, 40, r);
+    return `<g filter="url(#paper)">${s}</g>`;
+  }
+
+  function treeArt(seed) {
+    return (VW, VH) => {
+      const r = rng(seed);
+      let s = pine(VW / 2, VH - 8, VW * .86, VH - 30, 5, P1);
+      // punched fairy-light holes glowing through the tree
+      const lights = [];
+      for (let i = 0; i < 12; i++) {
+        const t = .2 + r() * .72, y = 22 + t * (VH - 60);
+        const half = VW * .43 * (.32 + .68 * t) * .7;
+        lights.push([VW / 2 + (r() * 2 - 1) * half, y]);
+      }
+      s += lights.map(([x, y]) => `<g class="glow" ${delay(r)}><circle cx="${f(x)}" cy="${f(y)}" r="4.5" fill="#ffb347" filter="url(#glow)"/></g><circle cx="${f(x)}" cy="${f(y)}" r="2.3" fill="url(#winG)"/>`).join('');
+      s += `<g class="glow" ${delay(r)}><path d="${star5(VW / 2, 20, 14)}" fill="#ffc861" filter="url(#glow)"/></g>`;
+      s += `<path d="${star5(VW / 2, 20, 12)}" fill="url(#winG)" stroke="${RIB}" stroke-width=".8"/>`;
+      s += `<ellipse cx="${VW / 2}" cy="${VH - 4}" rx="${VW * .42}" ry="7" fill="${P0}" stroke="${LN}" stroke-width=".8"/>`;
+      return `<g filter="url(#paper)">${s}</g>`;
+    };
+  }
+
+  function sleighArt(VW, VH) {
+    const r = rng(5), by = VH - 18;
+    let s = '';
+    s += `<path d="M215,${by - 55}L410,${by - 55}" stroke="#e0d6c3" stroke-width="1.6" fill="none"/>`;
+    s += sleigh(8, by, 1.15, r);
+    s += deer(292, by, 1.18, r) + deer(394, by, 1.18, r);
+    for (const x of [250, 340]) s += `<g class="glow" ${delay(r)}><circle cx="${x}" cy="${by - 55}" r="4" fill="#ffc861" filter="url(#glow)"/></g><circle cx="${x}" cy="${by - 55}" r="2.4" fill="url(#winG)"/>`;
+    s += ground(VW, VH, by + 2, 7, 40, r);
+    return `<g filter="url(#paper)">${s}</g>`;
+  }
+
+  function driftArt(VW, VH) {
+    const r = rng(41);
+    let s = '';
+    let posts = '';
+    for (let x = 34; x <= 230; x += 28) posts += `<path d="M${x},${VH}V${VH - 52}L${x + 3.5},${VH - 59}L${x + 7},${VH - 52}V${VH}Z" fill="${P1}" stroke="${LN}" stroke-width=".7"/>`;
+    s += `<rect x="28" y="${VH - 44}" width="214" height="4" fill="${P1}" stroke="${LN}" stroke-width=".6"/><rect x="28" y="${VH - 28}" width="214" height="4" fill="${P1}" stroke="${LN}" stroke-width=".6"/>` + posts;
+    s += pine(704, VH - 6, 40, 64, 3, P1) + pine(742, VH - 4, 30, 46, 3, P2) + pine(470, VH - 6, 34, 52, 3, P2);
+    s += lamp(830, VH - 8, 52, r) + lamp(944, VH - 8, 46, r);
+    s += ground(VW, VH, VH - 30, 24, 120, r, P1);
+    s += ground(VW, VH, VH - 14, 12, 80, r, P0);
+    let marks = '';
+    for (let i = 0; i < 14; i++) marks += flake(40 + i * 70 + r() * 20, VH - 8 - r() * 6, 3.5, { branches: [] });
+    s += `<path class="ink" d="${marks}" stroke="${LN}" stroke-width=".7" fill="none"/>`;
+    return `<g filter="url(#paper)">${s}</g>`;
+  }
+
+  /* ---------- Back panel (inside of the cover) ---------- */
+  function skyArt() {
+    const r = rng(77);
+    let s = '';
+    // moon cut-out with backlight
+    s += `<g class="glow"><circle cx="770" cy="140" r="86" fill="#ffc35a" opacity=".55" filter="url(#bigglow)"/></g>`;
+    s += `<circle cx="770" cy="140" r="60" fill="url(#moonG)" stroke="${LN}" stroke-width=".8"/>`;
+    s += `<path d="M742,128a7,7 0 1,0 .1,0M785,162a5,5 0 1,0 .1,0M790,120a3.5,3.5 0 1,0 .1,0" fill="#f7d68a" opacity=".55"/>`;
+    let ring = '';
+    for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; ring += `M${f(770 + Math.cos(a) * 76)},${f(140 + Math.sin(a) * 76)}h.1`; }
+    s += `<path class="ink" d="${ring}" stroke="${LN}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+    // scored snowflakes
+    s += `<path d="${flake(110, 110, 44, { hex: .2 })}${flake(915, 340, 34, { hex: .2, rot: 30 })}${flake(560, 70, 24)}${flake(410, 260, 18, { rot: 30 })}" stroke="${LN}" stroke-width="1" fill="none" stroke-linecap="round" opacity=".85"/>`;
+    // glowing star cut-outs
+    const stars = [[60, 230, 8], [190, 50, 7], [330, 120, 9], [470, 40, 6], [520, 170, 8], [640, 110, 7], [880, 60, 9], [960, 190, 6], [690, 250, 6], [260, 230, 6], [950, 100, 5], [40, 40, 5], [600, 260, 5], [880, 250, 7]];
+    stars.forEach(([x, y, rr]) => {
+      const dl = `style="animation-delay:-${f(r() * 3.4)}s"`;
+      s += `<g class="twinkle" ${dl}><path d="${star4(x, y, rr * 1.6)}" fill="#ffbf4d" filter="url(#glow)"/><path d="${star4(x, y, rr)}" fill="url(#winG)"/></g>`;
+    });
+    return s;
+  }
+  function mountainArt() {
+    const peaks = [[0, 330], [90, 262], [160, 300], [255, 200], [335, 282], [410, 238], [480, 296], [575, 190], [655, 272], [735, 228], [815, 292], [895, 214], [1000, 290]];
+    let d = 'M0,525L' + peaks.map(p => p.join(',')).join('L') + 'L1000,525Z';
+    let caps = '';
+    peaks.slice(1, -1).forEach(([px, py], i) => {
+      const [lx, ly] = peaks[i], [rx, ry] = peaks[i + 2];
+      const t = .32;
+      const ax = px + (lx - px) * t, ay = py + (ly - py) * t, bx = px + (rx - px) * t, by = py + (ry - py) * t;
+      caps += `M${f(ax)},${f(ay)}L${px},${py}L${f(bx)},${f(by)}L${f(px + (bx - px) * .55)},${f(by - 6)}L${f(px + (bx - px) * .2)},${f(by + 8)}L${f(px - (px - ax) * .25)},${f(ay - 2)}L${f(px - (px - ax) * .6)},${f(ay + 9)}Z`;
+    });
+    return `<g filter="url(#paper)"><path d="${d}" fill="${P2}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/><path d="${caps}" fill="${P0}" stroke="${LN}" stroke-width=".6" stroke-linejoin="round"/></g>`;
+  }
+  function hillArt() {
+    const r = rng(9);
+    let s = '';
+    for (let i = 0; i < 22; i++) { const x = 10 + i * 46 + r() * 20, h = 26 + r() * 30; s += pine(x, 430 + r() * 8, h * .45, h, 3, P1, false); }
+    s += ground(1000, 700, 418, 34, 170, r, P1);
+    s += `<path class="ink" d="M0,470Q250,440 500,468T1000,462" stroke="${LN}" stroke-width=".7" fill="none"/>`;
+    return `<g filter="url(#paper)">${s}</g>`;
+  }
+  function flyArt() {
+    const r = rng(3);
+    let trail = '';
+    for (let i = 0; i < 16; i++) {
+      const t = i / 15, x = 40 + t * 240, y = 250 - Math.sin(t * Math.PI * .9) * 90 - t * 30;
+      trail += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.2 + t * 1.6)}" fill="#ffc861" ${i % 3 ? '' : 'filter="url(#glow)"'}/>`;
+    }
+    return `<g class="glow" ${delay(r)}>${trail}</g><g class="bob"><g transform="translate(276,150) rotate(-9)">` +
+      `<path d="M50,-24L170,-24" stroke="#e0d6c3" stroke-width="1" fill="none"/>` +
+      sleigh(0, 0, .42, r) + deer(110, -6, .44, r, 1) + deer(160, -10, .44, r, 1) +
+      `</g></g>`;
+  }
+
+  /* ---------- Front cover: laser-cut filigree ---------- */
+  function coverArt() {
+    const r = rng(19);
+    const CX = 500, CY = 272;
+    // Mask: white = paper kept, black = cut away
+    let cut = '';
+    cut += `<circle cx="${CX}" cy="${CY}" r="168" fill="#000"/>`;
+    for (let k = 0; k < 44; k++) { const a = k / 44 * Math.PI * 2; cut += `<circle cx="${f(CX + Math.cos(a) * 184)}" cy="${f(CY + Math.sin(a) * 184)}" r="3.6" fill="#000"/>`; }
+    for (let k = 0; k < 22; k++) {
+      const a = k / 22 * 360, x = CX + Math.cos(a * Math.PI / 180) * 206, y = CY + Math.sin(a * Math.PI / 180) * 206;
+      cut += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="3.4" ry="10" transform="rotate(${f(a + 90)} ${f(x)} ${f(y)})" fill="#000"/>`;
+    }
+    const smalls = [[150, 150, 40], [850, 150, 40], [118, 420, 26], [882, 420, 26], [260, 82, 17], [740, 82, 17], [236, 300, 15], [764, 300, 15], [92, 268, 12], [908, 268, 12], [350, 640, 10], [650, 640, 10]];
+    let sd = '';
+    smalls.forEach(([x, y, rr], i) => { sd += flake(x, y, rr, { hex: .22, rot: i % 2 ? 30 : 0 }); });
+    cut += `<path d="${sd}" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    // border filigree
+    let dots = '';
+    for (let x = 64; x <= 936; x += 20) dots += `<circle cx="${x}" cy="46" r="2.6"/><circle cx="${x}" cy="654" r="2.6"/>`;
+    for (let y = 66; y <= 634; y += 20) dots += `<circle cx="46" cy="${y}" r="2.6"/><circle cx="954" cy="${y}" r="2.6"/>`;
+    cut += `<g fill="#000">${dots}</g>`;
+    const corner = `<path d="M70,150C70,100 100,70 150,70M84,124C90,100 102,88 124,84M70,150c0,22 14,34 30,30M150,70c22,0 34,14 30,30" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+      `<ellipse cx="104" cy="104" rx="5" ry="13" transform="rotate(-45 104 104)" fill="#000"/><circle cx="72" cy="72" r="5" fill="#000"/>`;
+    cut += corner + `<g transform="translate(1000,0) scale(-1,1)">${corner}</g><g transform="translate(0,700) scale(1,-1)">${corner}</g><g transform="translate(1000,700) scale(-1,-1)">${corner}</g>`;
+    // cut lettering
+    cut += `<text x="${CX}" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="80" letter-spacing="1" fill="#000">Merry Christmas</text>`;
+    cut += `<text x="${CX}" y="602" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="9" fill="#000">AND A JOYFUL NEW YEAR</text>`;
+    cut += `<path d="M300,594H330M670,594H700" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>`;
+
+    const top = `<defs><mask id="coverCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="700"><rect width="1000" height="700" fill="#fff"/>${cut}</mask></defs>` +
+      `<g mask="url(#coverCut)"><rect width="1000" height="700" fill="#fbf9f5" filter="url(#paper)"/>` +
+      `<rect x="26" y="26" width="948" height="648" rx="10" fill="none" stroke="${LN}" stroke-width="1.2"/>` +
+      `<rect x="32" y="32" width="936" height="636" rx="8" fill="none" stroke="${LN}" stroke-width=".6" stroke-dasharray="2 5"/>` +
+      `<circle cx="${CX}" cy="${CY}" r="174" fill="none" stroke="${LN}" stroke-width="1"/>` +
+      `<circle cx="${CX}" cy="${CY}" r="224" fill="none" stroke="${LN}" stroke-width=".7" stroke-dasharray="1 6" stroke-linecap="round"/></g>`;
+
+    // Middle paper layer: a free-standing snowflake seen through the window
+    const mid = `<g filter="url(#paper)">` +
+      `<path d="${flake(CX, CY, 150, { hex: .2, inner: .1, branches: [[.36, .3], [.6, .26], [.82, .15]] })}" stroke="${P0}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +
+      `<path d="${flake(CX, CY, 150, { hex: .2, inner: .1, branches: [[.36, .3], [.6, .26], [.82, .15]] })}" stroke="${LN}" stroke-width="1" stroke-linecap="round" fill="none" opacity=".7"/>` +
+      Array.from({ length: 6 }, (_, k) => { const a = (k * 60 - 90) * Math.PI / 180; return `<circle cx="${f(CX + Math.cos(a) * 150)}" cy="${f(CY + Math.sin(a) * 150)}" r="9" fill="${P0}" stroke="${LN}" stroke-width=".8"/>`; }).join('') +
+      `<circle cx="${CX}" cy="${CY}" r="22" fill="${P0}" stroke="${LN}" stroke-width=".8"/>` +
+      `<path d="${flake(CX, CY, 18, { branches: [], rot: 30 })}" stroke="${LN}" stroke-width="1" fill="none"/>` +
+      `</g>`;
+    return { top, mid };
+  }
+
+  /* ---------- Base inside decoration ---------- */
+  function baseDecor() {
+    const sprig = `<path d="M0,0c10,-6 22,-6 30,2c-10,5 -22,5 -30,-2zM0,0c-2,-12 4,-22 14,-26c1,10 -5,21 -14,26z" fill="none" stroke="${RIB}" stroke-width="1.1"/><circle cx="-4" cy="-6" r="3" fill="none" stroke="${RIB}" stroke-width="1.1"/><circle cx="3" cy="-9" r="2.4" fill="none" stroke="${RIB}" stroke-width="1.1"/>`;
+    return `<rect x="16" y="16" width="968" height="668" rx="8" fill="none" stroke="${LN}" stroke-width="1.1"/>` +
+      `<rect x="24" y="24" width="952" height="652" rx="6" fill="none" stroke="#e5d4a8" stroke-width=".8" stroke-dasharray="2 6" stroke-linecap="round"/>` +
+      `<path d="M0,2H1000" stroke="#cfc3ab" stroke-width="1.2"/>` +
+      `<g transform="translate(500,472)"><path d="M-120,0C-80,0 -50,-10 -18,-2M120,0C80,0 50,-10 18,-2" fill="none" stroke="${RIB}" stroke-width="1.1"/><path d="${star5(0, -4, 9)}" fill="none" stroke="${RIB}" stroke-width="1.1"/></g>` +
+      `<g transform="translate(60,640)">${sprig}</g><g transform="translate(940,640) scale(-1,1)">${sprig}</g>`;
+  }
+
+  /* =========================================================
+     Build DOM
+     ========================================================= */
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), cam = $('cam'), base = $('base'), cover = $('cover'), inner = $('inner');
+  const baseShade = $('baseShade'), innerShade = $('innerShade');
+  const svg = (vw, vh, body) => `<svg viewBox="0 0 ${f(vw)} ${f(vh)}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
+
+  $('baseDecor').innerHTML = baseDecor();
+  $('sky').innerHTML = skyArt();
+  const cv = coverArt();
+  $('coverTop').innerHTML = cv.top;
+  $('coverMid').innerHTML = cv.mid;
+
+  // Raised layers on the back panel (foam-tape style), they spring forward as the card opens.
+  const LAYERS = [
+    // z1 is a fraction of card width; vh is the layer's height in panel units (layers stop where their art stops).
+    { art: mountainArt(), z0: .4, z1: .01, vh: 525 },
+    { art: hillArt(), z0: .8, z1: .022, vh: 700 },
+    { art: flyArt(), z0: 1.2, z1: .045, vh: 340 },
+  ];
+  LAYERS.forEach(L => {
+    const el = document.createElement('div');
+    el.className = 'layer';
+    el.style.bottom = 'auto';
+    el.style.height = (L.vh / 7) + '%';
+    el.innerHTML = svg(1000, L.vh, L.art);
+    inner.insertBefore(el, innerShade);
+    L.el = el;
+  });
+
+  // Pop-up pieces on the base. d = hinge line (fraction of depth from spine), h = height (fraction of depth).
+  // Pieces fold forward (face down, away from the spine) when closed, like real parallel-fold pop-ups.
+  const POPS = [
+    { x: .05, d: .10, w: .90, h: .60, start: 45, z: 3.2, art: forestArt },
+    { x: .14, d: .28, w: .72, h: .46, start: 50, z: 2.6, art: villageArt, glowPool: true },
+    { x: .035, d: .45, w: .17, h: .45, start: 56, z: 2.0, art: treeArt(31), cross: true },
+    { x: .80, d: .43, w: .16, h: .40, start: 58, z: 1.8, art: treeArt(57), cross: true },
+    { x: .33, d: .54, w: .46, h: .24, start: 62, z: 1.3, art: sleighArt },
+    { x: 0, d: .645, w: 1.0, h: .14, start: 67, z: .7, art: driftArt },
+  ];
+  const msgEl = $('msg');
+  POPS.forEach(c => {
+    const vw = c.w * 1000, vh = c.h * 700, markup = svg(vw, vh, c.art(vw, vh));
+    // cast shadow on the base, behind the piece (light from the front)
+    const sh = document.createElement('div');
+    sh.className = 'decal';
+    if (c.cross) {
+      sh.style.cssText = `left:${(c.x - .03) * 100}%;width:${(c.w + .06) * 100}%;top:${(c.d - .07) * 100}%;height:${.09 * 100}%;background:radial-gradient(ellipse at 50% 80%,rgba(70,48,26,.32),rgba(70,48,26,0) 70%)`;
+    } else {
+      const len = Math.min(.1, c.d - .01);
+      sh.style.cssText = `left:${c.x * 100}%;width:${c.w * 100}%;top:${(c.d - len) * 100}%;height:${len * 100}%;background:linear-gradient(to top,rgba(70,48,26,.3),rgba(70,48,26,.08) 55%,rgba(70,48,26,0))`;
+    }
+    base.insertBefore(sh, msgEl);
+    c.shadow = sh;
+    if (c.glowPool) {
+      const g = document.createElement('div');
+      g.className = 'decal';
+      g.style.cssText = `left:${(c.x + .05) * 100}%;width:${(c.w - .1) * 100}%;top:${(c.d - .01) * 100}%;height:16%;background:radial-gradient(ellipse at 50% 0%,rgba(255,186,90,.42),rgba(255,186,90,0) 70%)`;
+      base.insertBefore(g, msgEl);
+      c.pool = g;
+    }
+    const el = document.createElement('div');
+    el.className = 'pop' + (c.cross ? ' cross' : '');
+    el.style.cssText = `left:${c.x * 100}%;top:${(c.d - c.h) * 100}%;width:${c.w * 100}%;height:${c.h * 100}%`;
+    el.innerHTML = c.cross
+      ? `<div class="plane a">${markup}</div><div class="plane b">${markup}</div>`
+      : `<div class="face">${markup}</div><div class="back">${markup}</div>`;
+    base.insertBefore(el, msgEl);
+    c.el = el;
+    if (c.cross) c.planeB = el.querySelector('.plane.b');
+  });
+
+  /* =========================================================
+     Greeting message (editable, saved locally, shareable via URL hash)
+     ========================================================= */
+  const DEFAULT = { m: 'Wishing you a season of warm light,\nsoft snow and every kind of joy.', f: 'With love, from all of us' };
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem('popcard-msg') || 'null'); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem('popcard-msg', JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  };
+  let greeting = { ...DEFAULT };
+  try {
+    const hp = new URLSearchParams(location.hash.slice(1));
+    if (hp.has('m') || hp.has('f')) greeting = { m: hp.get('m') ?? DEFAULT.m, f: hp.get('f') ?? DEFAULT.f };
+    else { const s = store.get(); if (s && typeof s.m === 'string') greeting = { m: s.m, f: String(s.f ?? '') }; }
+  } catch (e) { /* ignore malformed hash */ }
+
+  function renderMessage() {
+    msgEl.textContent = '';
+    const lines = greeting.m.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3);
+    lines.forEach((t, i) => {
+      const d = document.createElement('div');
+      d.className = 'line';
+      d.textContent = t;
+      d.style.transitionDelay = (i * .9) + 's';
+      msgEl.appendChild(d);
+    });
+    if (greeting.f.trim()) {
+      const s = document.createElement('div');
+      s.className = 'line sig';
+      s.textContent = greeting.f.trim();
+      s.style.transitionDelay = (lines.length * .9 + .2) + 's';
+      msgEl.appendChild(s);
+    }
+    // shrink long messages so they stay within the flap
+    const len = greeting.m.length;
+    msgEl.style.fontSize = '';
+    msgEl.querySelectorAll('.line:not(.sig)').forEach(l => {
+      l.style.fontSize = `calc(var(--W) * ${len > 90 ? .032 : len > 70 ? .036 : .041})`;
+    });
+  }
+  renderMessage();
+
+  /* =========================================================
+     Layout
+     ========================================================= */
+  let W = 520, H = 364;
+  function layout() {
+    const vw = innerWidth, vh = innerHeight;
+    W = Math.max(240, Math.min(vw * .9, 600, (vh - 140) * .8));
+    H = W * .7;
+    document.documentElement.style.setProperty('--W', W + 'px');
+    sizeSnow();
+  }
+
+  /* =========================================================
+     State, animation & rendering
+     ========================================================= */
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const OPEN_DEG = 100;           // fully open angle between cover and base
+  const LIFT_END = 97;            // all pieces upright by this angle
+  const S = { p: 0, anim: null, drag: null, mx: 0, my: 0, yaw: 0, tilt: 0, hover: false, written: false, opened: false };
+
+  function animateTo(to, dur) {
+    return new Promise(res => {
+      const from = S.p;
+      if (reduced) dur = Math.min(dur, 350);
+      dur = dur * Math.max(.25, Math.abs(to - from));
+      S.anim = { from, to, t0: performance.now(), dur: Math.max(1, dur), res };
+    });
+  }
+  const openCard = () => animateTo(1, 2600);
+  const closeCard = () => animateTo(0, 1700);
+  let replayToken = 0;
+  async function replay() {
+    const tok = ++replayToken;
+    if (S.p > .02) { await closeCard(); if (tok !== replayToken) return; await new Promise(r => setTimeout(r, 450)); }
+    if (tok !== replayToken) return;
+    openCard();
+  }
+  function toggle() { replayToken++; (S.anim ? S.anim.to : S.p) > .5 ? closeCard() : openCard(); }
+
+  const toggleBtn = $('toggleBtn'), hint = $('hint');
+
+  function render() {
+    const p = S.p, th = p * OPEN_DEG, e = easeInOut(p);
+
+    // Cover: hinged at the spine; lies face-down on the base when closed.
+    cover.style.transform = `translateZ(${f((1 - p) * 5 + .4)}px) rotateX(${(-(180 - th)).toFixed(2)}deg)`;
+    innerShade.style.opacity = (clamp(1 - th / 75) * .9).toFixed(3);
+    baseShade.style.opacity = (clamp(1 - th / 95) * .9).toFixed(3);
+
+    // Pop-up pieces stand up once the card passes 45°. Each piece is held back so it never passes
+    // through the back panel (plus its raised layers) or a piece standing behind it.
+    // Side profile: x = distance forward from the spine, y = height above the base, both in units of card depth.
+    const lp = smooth(clamp((th - 40) / (LIFT_END - 40)));
+    const thR = th * Math.PI / 180;
+    const walls = [{ hx: 0, a: thR, m: LAYERS[2].z1 / .7 * lp + .015, x0: 0, x1: 1 }];
+    POPS.forEach(c => {
+      const L = clamp((th - c.start) / (LIFT_END - c.start));
+      const want = 90 * (L >= 1 ? 1 : easeOutBack(L)) * Math.PI / 180;
+      const blockers = walls.filter(w => w.x1 > c.x && w.x0 < c.x + c.w);
+      const fits = phi => {
+        const x = c.d + c.h * Math.cos(phi), y = c.h * Math.sin(phi);
+        return blockers.every(w => (x - w.hx) * Math.sin(w.a) - y * Math.cos(w.a) >= w.m);
+      };
+      let phi = want;
+      if (want > 0 && !fits(want)) {
+        let lo = 0, hi = want;
+        for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; fits(mid) ? lo = mid : hi = mid; }
+        phi = lo;
+      }
+      walls.push({ hx: c.d, a: Math.max(phi, .02), m: .012, x0: c.x, x1: c.x + c.w });
+      const k = phi / (Math.PI / 2);
+      c.el.style.transform = `translateZ(${c.z}px) rotateX(${(-180 + 90 * k).toFixed(2)}deg)`;
+      if (c.planeB) c.planeB.style.transform = `rotateY(${(90 * smooth(clamp(k))).toFixed(2)}deg)`;
+      c.shadow.style.opacity = smooth(clamp(k)).toFixed(3);
+      if (c.pool) c.pool.style.opacity = smooth(clamp(k)).toFixed(3);
+    });
+    LAYERS.forEach(L => { L.el.style.transform = `translateZ(${f(L.z0 + (L.z1 * W - L.z0) * lp)}px)`; });
+
+    // Camera: look at the closed cover almost head-on, then rise above the open scene.
+    const amt = .35 + .65 * e;
+    const pitch = lerp(14, 52, e) + S.tilt * amt;
+    const yaw = lerp(-3, 0, e) + S.yaw * amt;
+    const ty = lerp(0, .3, e) * W;
+    const sc = lerp(1.06, 1, e);
+    cam.style.transform = `translateY(${f(ty)}px) scale(${sc.toFixed(4)}) rotateX(${pitch.toFixed(2)}deg) rotateZ(${yaw.toFixed(2)}deg)`;
+
+    // Handwriting appears once fully open; resets when closing.
+    if (!S.written && p > .93) { S.written = true; base.classList.add('written'); }
+    else if (S.written && p < .55) { S.written = false; base.classList.remove('written'); }
+
+    const isOpen = (S.anim ? S.anim.to : (p > .5 ? 1 : 0)) > .5;
+    const label = isOpen ? 'Close card' : 'Open card';
+    if (toggleBtn.textContent !== label) toggleBtn.textContent = label;
+    stage.setAttribute('aria-pressed', String(isOpen));
+    if (p > .6 && !S.opened) { S.opened = true; hint.classList.add('hide'); }
+  }
+
+  function frame(now) {
+    if (S.anim) {
+      const a = S.anim, k = clamp((now - a.t0) / a.dur);
+      S.p = a.from + (a.to - a.from) * easeInOut(k);
+      if (k >= 1) { S.p = a.to; S.anim = null; a.res(); }
+    }
+    // parallax smoothing
+    const tYaw = S.hover && !S.drag ? S.mx * 16 : 0;
+    const tTilt = S.hover && !S.drag ? S.my * 10 : 0;
+    S.yaw += (tYaw - S.yaw) * .07;
+    S.tilt += (tTilt - S.tilt) * .07;
+    render();
+    drawSnow(now);
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================================================
+     Input: click to toggle, drag up/down to fold, parallax on hover
+     ========================================================= */
+  stage.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    stage.setPointerCapture(ev.pointerId);
+    S.drag = { id: ev.pointerId, y0: ev.clientY, x0: ev.clientX, p0: S.p, moved: false, lastY: ev.clientY, lastT: performance.now(), v: 0 };
+  });
+  stage.addEventListener('pointermove', ev => {
+    const r = stage.getBoundingClientRect();
+    S.mx = (ev.clientX - r.left) / r.width - .5;
+    S.my = (ev.clientY - r.top) / r.height - .5;
+    S.hover = ev.pointerType === 'mouse' || !!S.drag;
+    const d = S.drag;
+    if (!d || d.id !== ev.pointerId) return;
+    const dy = ev.clientY - d.y0;
+    if (!d.moved && Math.hypot(dy, ev.clientX - d.x0) > 6) {
+      d.moved = true; replayToken++; S.anim = null; stage.classList.add('dragging');
+    }
+    if (d.moved) {
+      S.p = clamp(d.p0 - dy / (H * 1.25));
+      const now = performance.now(), dt = Math.max(1, now - d.lastT);
+      d.v = lerp(d.v, -(ev.clientY - d.lastY) / (H * 1.25) / dt * 1000, .4);
+      d.lastY = ev.clientY; d.lastT = now;
+    }
+  });
+  function endDrag(ev) {
+    const d = S.drag;
+    if (!d || d.id !== ev.pointerId) return;
+    S.drag = null;
+    stage.classList.remove('dragging');
+    if (!d.moved) { toggle(); return; }
+    const proj = S.p + d.v * .25;
+    proj > .5 ? animateTo(1, 1800) : animateTo(0, 1400);
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('pointerleave', () => { if (!S.drag) S.hover = false; });
+  stage.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+  });
+
+  toggleBtn.addEventListener('click', toggle);
+  $('replayBtn').addEventListener('click', replay);
+
+  /* =========================================================
+     Editor
+     ========================================================= */
+  const editor = $('editor'), editBtn = $('editBtn'), msgIn = $('msgIn'), fromIn = $('fromIn'), note = $('edNote');
+  function setEditor(open) {
+    editor.hidden = !open;
+    editBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      msgIn.value = greeting.m; fromIn.value = greeting.f; note.textContent = '';
+      if (S.p < .9) { replayToken++; openCard(); }
+      msgIn.focus();
+    }
+  }
+  editBtn.addEventListener('click', () => setEditor(editor.hidden));
+  $('doneBtn').addEventListener('click', () => { setEditor(false); editBtn.focus(); });
+  editor.addEventListener('keydown', ev => { if (ev.key === 'Escape') { setEditor(false); editBtn.focus(); } });
+  function onEdit() {
+    greeting = { m: msgIn.value.split('\n').slice(0, 3).join('\n'), f: fromIn.value };
+    renderMessage();
+    store.set(greeting);
+  }
+  msgIn.addEventListener('input', onEdit);
+  fromIn.addEventListener('input', onEdit);
+  $('copyBtn').addEventListener('click', async () => {
+    const qs = new URLSearchParams({ m: greeting.m, f: greeting.f }).toString();
+    const url = location.href.split('#')[0] + '#' + qs;
+    try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied. Anyone opening it sees your message.'; }
+    catch (e) { note.textContent = url; }
+  });
+
+  /* =========================================================
+     Falling snow (2D canvas over the stage)
+     ========================================================= */
+  const cvs = $('snow'), ctx = cvs.getContext('2d');
+  let flakes = [], snowOn = !reduced, lastT = 0, dpr = 1;
+  const snowBtn = $('snowBtn');
+  snowBtn.setAttribute('aria-pressed', String(snowOn));
+  snowBtn.addEventListener('click', () => { snowOn = !snowOn; snowBtn.setAttribute('aria-pressed', String(snowOn)); if (!snowOn) ctx.clearRect(0, 0, cvs.width, cvs.height); });
+  function sizeSnow() {
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cvs.width = innerWidth * dpr; cvs.height = innerHeight * dpr;
+    const n = Math.round(Math.min(220, innerWidth * innerHeight / 7000));
+    const r = Math.random;
+    flakes = Array.from({ length: n }, () => {
+      const z = r();
+      return { x: r() * innerWidth, y: r() * innerHeight, z, r: .6 + z * 2.6, vy: 12 + z * 34, sway: 8 + r() * 22, ph: r() * 6.28, sp: .4 + r() * .9 };
+    });
+  }
+  function drawSnow(now) {
+    const dt = Math.min(.05, (now - (lastT || now)) / 1000); lastT = now;
+    if (!snowOn) return;
+    const w = innerWidth, h = innerHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const wind = S.yaw * .6;
+    for (const fl of flakes) {
+      fl.y += fl.vy * dt;
+      fl.ph += fl.sp * dt;
+      fl.x += (Math.sin(fl.ph) * fl.sway * .9 + wind * (fl.z + .3) * 6) * dt;
+      if (fl.y > h + 6) { fl.y = -6; fl.x = Math.random() * w; }
+      if (fl.x < -10) fl.x = w + 10; else if (fl.x > w + 10) fl.x = -10;
+      const a = .35 + fl.z * .55;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,252,246,${a.toFixed(2)})`;
+      ctx.shadowColor = 'rgba(255,240,210,.6)';
+      ctx.shadowBlur = fl.r * 2;
+      ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  addEventListener('resize', layout);
+  layout();
+  render();
+  requestAnimationFrame(frame);
+
+  // A gentle invitation: auto-open once after a short pause unless the visitor acts first.
+  const auto = setTimeout(() => { if (S.p === 0 && !S.anim && !S.drag) openCard(); }, 2200);
+  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => clearTimeout(auto), { once: true }));
+
+  // Expose a tiny hook for testing.
+  window.__card = { set: v => { S.anim = null; S.p = clamp(v); render(); }, state: S };
+})();
+</script>
+</body>
+</html>

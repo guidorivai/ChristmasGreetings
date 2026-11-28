@@ -3,1083 +3,1443 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Paper Pop-Up Christmas Card</title>
-<meta name="description" content="An interactive 3D white-paper pop-up Christmas greeting card.">
+<meta name="color-scheme" content="dark">
+<title>The White Paper Christmas Tree</title>
+<meta name="description" content="An interactive white-paper pop-up Christmas card. Tap or drag to open it.">
 <style>
   :root {
-    --W: 520px;
-    --H: calc(var(--W) * 0.7);
-    --p0: #fdfcfb;
-    --p1: #f5f2eb;
-    --p2: #eae4d7;
-    --line: #d6ccb8;
-    --ink: #5a3826;
-    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .58  0 0 0 0 .52  0 0 0 0 .43  0 0 0 .28 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-             url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.012 .03' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .7  0 0 0 0 .64  0 0 0 0 .52  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+    --ivory: #fdfcfb;
+    --cream: #f5f2eb;
+    --champ: #eae4d7;
+    --ink: #24304a;
+    --night: #0a1428;
+    --ui: rgba(236, 230, 216, .92);
+    --ui-dim: rgba(236, 230, 216, .55);
+    --grain: none;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    background:
-      radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 196, 120, .16), transparent 70%),
-      radial-gradient(ellipse at 50% 35%, #4a2c1c 0%, #2a170e 55%, #120906 100%);
-    background-color: #1a0e09;
-    color: #f3e9d6;
-    font-family: Georgia, "Times New Roman", serif;
-    overflow: hidden;
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #060c1a;
+    color: var(--ui);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
   }
 
-  /* ---------- Stage & camera ---------- */
+  /* ---------- Stage, desk and camera ---------- */
   #stage {
     position: fixed; inset: 0;
-    perspective: calc(var(--W) * 2.6);
-    perspective-origin: 50% 38%;
+    overflow: hidden;
     touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     cursor: grab;
     outline: none;
-    user-select: none; -webkit-user-select: none;
-  }
-  #stage.dragging { cursor: grabbing; }
-  #stage:focus-visible::after {
-    content: ""; position: absolute; inset: 8px; border: 1px dashed rgba(255, 230, 180, .35); border-radius: 12px; pointer-events: none;
-  }
-  #cam {
-    position: absolute; left: 50%; top: 50%;
-    width: var(--W); height: var(--H);
-    margin-left: calc(var(--W) / -2); margin-top: calc(var(--H) / -2);
-    transform-style: preserve-3d;
-    will-change: transform;
-  }
-  .tshadow {
-    position: absolute; inset: 1.5%;
-    transform: translateZ(-3px);
-    border-radius: 6px;
-    box-shadow: 0 0 calc(var(--W) * .05) rgba(0, 0, 0, .45), 0 calc(var(--W) * .03) calc(var(--W) * .14) rgba(0, 0, 0, .55);
-  }
-  .paper {
-    background-color: var(--p0);
-    background-image: var(--grain);
-    background-blend-mode: multiply;
-  }
-
-  /* ---------- Base (bottom flap) ---------- */
-  #base {
-    position: absolute; inset: 0;
-    transform-style: preserve-3d;
-    border-radius: 2px 2px 4px 4px;
-    box-shadow: inset 0 0 0 1px rgba(150, 128, 96, .22), inset 0 -10px 40px rgba(170, 146, 104, .16);
-  }
-  #base > svg.decor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .decal { position: absolute; pointer-events: none; transform: translateZ(.15px); }
-  .base-shade {
-    position: absolute; inset: 0; pointer-events: none; transform: translateZ(.25px);
-    background: linear-gradient(to bottom, rgba(70, 45, 25, .55), rgba(70, 45, 25, .2) 45%, rgba(70, 45, 25, 0) 90%);
-  }
-
-  /* ---------- Pop-up pieces ---------- */
-  .pop {
-    position: absolute;
-    transform-origin: 50% 100%;
-    transform-style: preserve-3d;
-    pointer-events: none;
-  }
-  .pop .face, .pop .back, .pop .plane {
-    position: absolute; inset: 0;
-  }
-  .pop .face, .pop .back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .pop .back { transform: rotateY(180deg); }
-  .pop svg, .layer svg {
-    display: block; width: 100%; height: 100%; overflow: visible;
-    filter: drop-shadow(0 1px .6px rgba(96, 72, 44, .42)) drop-shadow(0 3px 5px rgba(60, 40, 20, .16));
-  }
-  .pop .back svg [fill]:not([fill="none"]) { fill: #ece5d7; }
-  .pop .back svg [stroke]:not([stroke="none"]) { stroke: #e6dece; }
-  .pop .back .glow, .pop .back .ink { display: none; }
-
-  /* ---------- Cover (top panel) ---------- */
-  #cover {
-    position: absolute; left: 0; top: -100%; width: 100%; height: 100%;
-    transform-origin: 50% 100%;
-    transform-style: preserve-3d;
-  }
-  #cover .inner {
-    position: absolute; inset: 0;
-    transform-style: preserve-3d;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  }
-  #cover .skybg {
-    position: absolute; inset: 0;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    border-radius: 4px 4px 2px 2px;
-    background-color: var(--p1);
-    background-image: var(--grain), linear-gradient(to bottom, #f3efe6, #f8f5ef 60%, #fbf9f5);
-    box-shadow: inset 0 0 0 1px rgba(150, 128, 96, .22), inset 0 0 60px rgba(160, 136, 96, .14);
-  }
-  #cover .skybg > svg.sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .layer {
-    position: absolute; inset: 0; pointer-events: none;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  }
-  .inner .shade {
-    position: absolute; inset: 0; transform: translateZ(1.6px); pointer-events: none;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    background: linear-gradient(to top, rgba(60, 38, 20, .7), rgba(60, 38, 20, .35));
-  }
-  #cover .outer {
-    position: absolute; inset: 0;
-    transform: rotateX(180deg) translateZ(.6px);
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    border-radius: 2px 2px 4px 4px;
-    overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(150, 128, 96, .25);
-  }
-  .outer .backing {
-    position: absolute; inset: 0;
     background:
-      radial-gradient(circle at 50% 39%, #fff4cc 0%, #f7c75e 11%, #e5903c 20%, #b8292f 32%, #8c1621 52%, #4b0a12 100%);
+      radial-gradient(ellipse var(--pool-w, 70vmax) var(--pool-h, 48vmax) at var(--pool-x, 50%) var(--pool-y, 50%),
+        rgba(126, 150, 205, .30) 0%, rgba(58, 84, 140, .18) 38%, rgba(10, 20, 40, 0) 72%),
+      radial-gradient(ellipse 120% 90% at 50% 45%, #14264a 0%, #0b1730 55%, #050b18 100%);
   }
-  .outer .backing::after {
-    content: ""; position: absolute; inset: 0;
-    background-image: radial-gradient(rgba(255, 230, 160, .35) .6px, transparent 1.2px);
-    background-size: 7px 7px; mix-blend-mode: screen; opacity: .5;
+  #stage.drag { cursor: grabbing; }
+  #stage:focus-visible { box-shadow: inset 0 0 0 3px rgba(255, 226, 170, .55); }
+  /* #floor holds the base page and everything lying flat on it; it is drawn before #world so that
+     tilted pieces never split the large base plane (avoids hairline seams in 3D sorting). */
+  #world, #floor {
+    position: absolute; left: 0; top: 0; width: 0; height: 0;
+    transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
   }
-  .outer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .outer svg.mid { filter: drop-shadow(0 1px .8px rgba(50, 8, 10, .6)) drop-shadow(0 4px 6px rgba(40, 6, 8, .4)); }
-  .outer svg.top { filter: drop-shadow(0 1.2px .8px rgba(50, 8, 10, .65)) drop-shadow(0 5px 9px rgba(40, 6, 8, .4)); }
 
-  /* ---------- Handwritten message ---------- */
-  .msg {
-    position: absolute; left: 9%; right: 9%; top: 69.5%; bottom: 4%;
-    transform: translateZ(.3px);
-    display: flex; flex-direction: column; justify-content: center;
-    font-family: "Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", "Lucida Handwriting", "Brush Script MT", "URW Chancery L", "Z003", cursive;
-    color: var(--ink);
-    text-align: center;
+  /* Every 3D element is a flat leaf positioned by its own matrix3d. */
+  .lf {
+    position: absolute; left: 0; top: 0;
+    transform-origin: 0 0;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
     pointer-events: none;
-    text-shadow: 0 .5px 0 rgba(255, 255, 255, .6);
   }
-  .msg .line {
-    font-size: calc(var(--W) * .041);
-    line-height: 1.22;
-    clip-path: inset(-30% 100% -30% 0);
-    transition: clip-path 1.5s cubic-bezier(.45, .1, .35, 1);
+  .lf.two { backface-visibility: visible; -webkit-backface-visibility: visible; }
+  .paper {
+    background-color: var(--cream);
+    background-image: var(--grain);
+    background-size: 160px 160px;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   }
-  .msg .sig {
-    font-size: calc(var(--W) * .036);
-    text-align: right;
-    margin-top: .25em;
-    padding-right: 4%;
-  }
-  .written .msg .line { clip-path: inset(-30% -5% -30% 0); }
-
-  /* ---------- Glows ---------- */
-  .glow { animation: flicker 4s ease-in-out infinite; }
-  .twinkle { animation: twinkle 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-  .bob { animation: bob 5s ease-in-out infinite; }
-  @keyframes flicker { 0%, 100% { opacity: .95; } 30% { opacity: .75; } 55% { opacity: 1; } 75% { opacity: .82; } }
-  @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.7); } }
-  @keyframes bob { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(6px, -9px); } }
-
-  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
-
-  /* ---------- UI ---------- */
-  .hint {
-    position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 5;
-    text-align: center; font-style: italic; font-size: 15px; letter-spacing: .02em;
-    color: rgba(250, 236, 210, .78); pointer-events: none; transition: opacity .8s;
-  }
-  .hint.hide { opacity: 0; }
-  .controls {
-    position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6;
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
-  }
-  .controls button, .editor button {
-    font: 14px/1 Georgia, "Times New Roman", serif;
-    color: #fbf3e2;
-    background: rgba(253, 248, 238, .08);
-    border: 1px solid rgba(253, 240, 214, .28);
-    border-radius: 999px;
-    padding: 11px 16px; min-height: 40px;
-    cursor: pointer;
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    transition: background .2s, border-color .2s, transform .1s;
-  }
-  .controls button:hover { background: rgba(253, 248, 238, .16); border-color: rgba(253, 240, 214, .5); }
-  .controls button:active { transform: translateY(1px); }
-  .controls button:focus-visible, .editor button:focus-visible { outline: 2px solid #f3c766; outline-offset: 2px; }
-  .controls button[aria-pressed="false"] { opacity: .6; }
-
-  .editor {
-    position: fixed; z-index: 7;
-    right: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
-    width: min(330px, calc(100vw - 32px));
-    padding: 18px;
+  .paper > .art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .paper > .sh { position: absolute; inset: 0; background: #3b3140; opacity: 0; will-change: opacity; }   /* solid-colour layer: relighting never re-rasters the artwork */
+  .shadow { background: #050a16; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+  .glow { mix-blend-mode: normal; }
+  #greeting {
+    padding: 0; margin: 0;
+    font-family: "Snell Roundhand", "Bradley Hand", "Segoe Script", "Apple Chancery", "Lucida Handwriting", "Brush Script MT", "URW Chancery L", cursive;
     color: var(--ink);
-    border-radius: 10px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 0 0 1px rgba(150, 128, 96, .3);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 var(--reveal, 100%), transparent calc(var(--reveal, 100%) + 6%));
+            mask-image: linear-gradient(90deg, #000 0, #000 var(--reveal, 100%), transparent calc(var(--reveal, 100%) + 6%));
   }
-  .editor[hidden] { display: none; }
-  .editor h2 { margin: 0 0 10px; font-size: 18px; font-weight: normal; font-style: italic; }
-  .editor label { display: block; font-size: 13px; margin: 10px 0 4px; letter-spacing: .02em; }
-  .editor textarea, .editor input {
-    width: 100%; font: 16px/1.35 "Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", cursive;
-    color: var(--ink); background: rgba(255, 255, 255, .7);
-    border: 1px solid #d9cdb6; border-radius: 6px; padding: 8px 10px; resize: vertical;
+
+  /* ---------- Snow ---------- */
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex; gap: 4px; padding: 5px;
+    border-radius: 999px;
+    background: rgba(8, 16, 34, .66);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 0 0 1px rgba(236, 230, 216, .12), 0 8px 26px rgba(0, 0, 0, .35);
+    z-index: 5;
+    max-width: calc(100vw - 16px);
   }
-  .editor textarea:focus, .editor input:focus { outline: 2px solid #e2b350; outline-offset: 0; }
-  .editor .row { display: flex; gap: 8px; margin-top: 14px; }
-  .editor button { color: var(--ink); background: #f1e9d8; border-color: #d4c5a8; flex: 1; backdrop-filter: none; }
-  .editor button:hover { background: #ebdfc6; }
-  .editor .note { font-size: 12px; margin: 10px 0 0; min-height: 1em; opacity: .8; word-break: break-all; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #controls button {
+    appearance: none; -webkit-appearance: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 0 13px;
+    border: 0; border-radius: 999px;
+    background: transparent; color: var(--ui);
+    font: inherit; font-size: 14px; letter-spacing: .01em; white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #controls button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #controls button:hover { background: rgba(236, 230, 216, .10); }
+  #controls button:active { background: rgba(236, 230, 216, .18); }
+  #controls button[aria-pressed="false"] { color: var(--ui-dim); }
+  #controls button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2.5px solid #ffd99a; outline-offset: 2px; }
+  #controls button:focus-visible { outline-offset: -2px; }
+  @media (max-width: 760px) {
+    #controls button { padding: 0 11px; }
+    #controls button .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  }
+
+  #hint {
+    position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    font-size: 13px; color: var(--ui-dim); letter-spacing: .04em;
+    pointer-events: none; transition: opacity .6s; white-space: nowrap; z-index: 4;
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 64px);
+    transform: translateX(-50%) translateY(8px);
+    padding: 8px 14px; border-radius: 10px;
+    background: rgba(8, 16, 34, .85); color: var(--ui);
+    font-size: 14px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 6;
+  }
+  #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Greeting editor ---------- */
+  #editor {
+    position: fixed; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(3, 7, 16, .55);
+    padding: 16px;
+  }
+  #editor.on { display: flex; }
+  #editor form {
+    width: min(460px, 100%);
+    background: var(--cream); color: #2a2622;
+    border-radius: 6px; padding: 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+  }
+  #editor label { display: block; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #6d6253; margin-bottom: 8px; }
+  #editor textarea {
+    width: 100%; height: 150px; resize: none;
+    border: 1px solid #d9d1c1; border-radius: 4px; padding: 10px;
+    background: var(--ivory); color: var(--ink);
+    font: 24px/1.3 "Snell Roundhand", "Bradley Hand", "Segoe Script", "Apple Chancery", "Lucida Handwriting", "Brush Script MT", cursive;
+  }
+  #editor .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; }
+  #editor .count { font-size: 12px; color: #8a7f70; }
+  #editor .btns { display: flex; gap: 8px; }
+  #editor button {
+    min-height: 44px; padding: 0 16px; border-radius: 6px; font: inherit; cursor: pointer;
+    border: 1px solid #cfc5b2; background: transparent; color: #3a332b;
+  }
+  #editor button.primary { background: #24304a; color: #fdfcfb; border-color: #24304a; }
 
   @media (prefers-reduced-motion: reduce) {
-    .glow, .twinkle, .bob { animation: none; }
-    .msg .line { transition-duration: .01s; }
+    #toast, #hint { transition: none; }
   }
 </style>
 </head>
 <body>
-
-<!-- Shared SVG definitions (filters & gradients referenced by every inline SVG) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <filter id="glow" x="-150%" y="-150%" width="400%" height="400%">
-      <feGaussianBlur stdDeviation="3.2"/>
-    </filter>
-    <filter id="bigglow" x="-150%" y="-150%" width="400%" height="400%">
-      <feGaussianBlur stdDeviation="11"/>
-    </filter>
-    <filter id="paper" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
-      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .42  .22 0 0 0 -.06" result="g"/>
-      <feComposite in="g" in2="SourceGraphic" operator="in" result="gc"/>
-      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gc"/></feMerge>
-    </filter>
-    <radialGradient id="winG" cx="50%" cy="60%" r="70%">
-      <stop offset="0" stop-color="#fff3c4"/>
-      <stop offset=".55" stop-color="#ffd273"/>
-      <stop offset="1" stop-color="#f0a33f"/>
-    </radialGradient>
-    <radialGradient id="moonG" cx="45%" cy="42%" r="60%">
-      <stop offset="0" stop-color="#fffbe8"/>
-      <stop offset=".6" stop-color="#ffe7a6"/>
-      <stop offset="1" stop-color="#f6c25e"/>
-    </radialGradient>
-  </defs>
-</svg>
-
-<p class="hint" id="hint">Click the card, or drag it upward, to open</p>
-
-<main id="stage" tabindex="0" role="button" aria-label="Christmas pop-up card. Press Enter or Space to open or close." aria-pressed="false">
-  <div id="cam">
-    <div class="tshadow"></div>
-    <div id="base" class="paper">
-      <svg class="decor" id="baseDecor" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <!-- pop-up pieces, decals and message are inserted here -->
-      <div class="msg" id="msg" aria-live="polite"></div>
-      <div class="base-shade" id="baseShade"></div>
-    </div>
-    <div id="cover">
-      <div class="inner" id="inner">
-        <div class="skybg"><svg class="sky" id="sky" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
-        <div class="shade" id="innerShade"></div>
-      </div>
-      <div class="outer" id="outer">
-        <div class="backing"></div>
-        <svg class="mid" id="coverMid" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <svg class="top" id="coverTop" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
-      </div>
-    </div>
-  </div>
-</main>
-
+<div id="stage" tabindex="0" role="img" aria-roledescription="pop-up card"
+     aria-label="A white paper pop-up Christmas card. Tap to open or close. Drag sideways to fold it; when open, drag to look around.">
+  <div id="floor"></div>
+  <div id="world"></div>
+</div>
 <canvas id="snow" aria-hidden="true"></canvas>
+<div id="hint" aria-hidden="true">Tap the card or drag it open</div>
 
-<nav class="controls" aria-label="Card controls">
-  <button id="toggleBtn" type="button">Open card</button>
-  <button id="replayBtn" type="button">↻ Replay fold</button>
-  <button id="snowBtn" type="button" aria-pressed="true">❄ Snow</button>
-  <button id="editBtn" type="button" aria-expanded="false" aria-controls="editor">✎ Edit message</button>
+<nav id="controls" aria-label="Card controls">
+  <button id="bOpen" type="button"><svg viewBox="0 0 24 24"><path d="M3 5.5c3-1.3 6-1.3 9 .5v13c-3-1.8-6-1.8-9-.5zM21 5.5c-3-1.3-6-1.3-9 .5v13c3-1.8 6-1.8 9-.5z"/></svg><span class="lbl">Open</span></button>
+  <button id="bReplay" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg><span class="lbl">Replay fold</span></button>
+  <button id="bEdit" type="button"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16z"/></svg><span class="lbl">Edit greeting</span></button>
+  <button id="bLink" type="button"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lbl">Copy link</span></button>
+  <button id="bSnow" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg><span class="lbl">Snow</span></button>
+  <button id="bFlicker" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 3c2.5 3 3.5 5 3.5 7a3.5 3.5 0 0 1-7 0c0-2 1-4 3.5-7zM10 21h4M12 14v7"/></svg><span class="lbl">Flicker</span></button>
 </nav>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<aside class="editor paper" id="editor" hidden aria-label="Edit greeting">
-  <h2>Write your greeting</h2>
-  <label for="msgIn">Message (up to 3 lines)</label>
-  <textarea id="msgIn" rows="3" maxlength="160"></textarea>
-  <label for="fromIn">Signed</label>
-  <input id="fromIn" type="text" maxlength="48">
-  <div class="row">
-    <button id="copyBtn" type="button">Copy share link</button>
-    <button id="doneBtn" type="button">Done</button>
-  </div>
-  <p class="note" id="edNote"></p>
-</aside>
+<div id="editor" role="dialog" aria-modal="true" aria-labelledby="edLbl">
+  <form id="edForm">
+    <label id="edLbl" for="edText">Your greeting</label>
+    <textarea id="edText" maxlength="160" spellcheck="true"></textarea>
+    <div class="row">
+      <span class="count" id="edCount"></span>
+      <span class="btns">
+        <button type="button" id="edCancel">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </span>
+    </div>
+  </form>
+</div>
 
 <script>
-(() => {
-  'use strict';
+"use strict";
+/* The White Paper Christmas Tree: a single-file paper-engineering simulation.
+   World units are CSS pixels before the camera scale. Axes: +x right, +y towards the
+   viewer (south), +z up out of the card. The spine is the line x = 0, z = 0. */
 
-  /* =========================================================
-     Palette & helpers
-     ========================================================= */
-  const P0 = '#fdfcfb', P1 = '#f5f2eb', P2 = '#eae4d7', LN = '#d6ccb8', RIB = '#d8b46a';
-  const f = n => (Math.round(n * 10) / 10).toString();
-  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  const easeOutBack = t => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
-  const smooth = t => t * t * (3 - 2 * t);
-  function rng(seed) { // mulberry32
-    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  }
-  const delay = r => `style="animation-delay:-${f(r() * 4)}s"`;
+/* ===================== 1. Maths ===================== */
+const D2R = Math.PI / 180;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+/* Rodrigues rotation of v about unit axis k by angle a (radians). */
+function rot(v, k, a) {
+  const c = Math.cos(a), s = Math.sin(a), d = dot(k, v) * (1 - c), x = cross(k, v);
+  return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d];
+}
+const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+const LIGHT = norm([-0.46, 0.34, 0.82]);           // towards the key light: upper left, slightly in front
 
-  /* =========================================================
-     Paper-art generators (return SVG markup strings)
-     ========================================================= */
+/* ===================== 2. Leaves (flat 3D elements) ===================== */
+const world = document.getElementById('world'), floor = document.getElementById('floor');
+const THICK = 0.9;                                  // card thickness: separation of the two faces of a sheet
+const r4 = n => Math.round(n * 1000) / 1000;
 
-  // Tiered pine silhouette with scored chevrons.
-  function pine(cx, by, w, h, tiers = 4, fill = P1, score = true) {
-    const th = h * .08, top = by - h, body = h - th, seg = body / tiers;
-    const R = [[cx, top]];
-    const halves = [];
-    for (let i = 1; i <= tiers; i++) {
-      const yb = top + seg * i, half = w / 2 * (.32 + .68 * i / tiers);
-      halves.push([half, yb]);
-      R.push([cx + half, yb]);
-      if (i < tiers) R.push([cx + half * .46, yb - seg * .12]);
-    }
-    R.push([cx + w * .055, by - th], [cx + w * .055, by]);
-    const L = R.slice(1).reverse().map(([x, y]) => [2 * cx - x, y]);
-    const pts = R.concat(L);
-    let s = `<path d="M${pts.map(p => f(p[0]) + ',' + f(p[1])).join('L')}Z" fill="${fill}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
-    if (score) {
-      let d = '';
-      halves.forEach(([half, yb], i) => {
-        if (i === 0) return;
-        d += `M${f(cx - half * .4)},${f(yb - seg * .2)}L${f(cx)},${f(yb - seg * .62)}L${f(cx + half * .4)},${f(yb - seg * .2)}`;
-      });
-      d += `M${f(cx)},${f(top + seg * .5)}V${f(by - th - seg * .3)}`;
-      s += `<path class="ink" d="${d}" fill="none" stroke="${LN}" stroke-width=".7" opacity=".8"/>`;
-    }
-    return s;
-  }
+function svgURL(w, h, body) {
+  const s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
+  return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) + '")';
+}
 
-  // Wavy snow ground strip.
-  function ground(w, h, y, amp, step, r, fill = P0) {
-    let d = `M0,${h}L0,${f(y)}`, x = 0;
-    while (x < w - 1) {
-      const nx = Math.min(w, x + step * (.7 + r() * .6));
-      d += `Q${f((x + nx) / 2)},${f(y - amp * (.35 + r()))} ${f(nx)},${f(y)}`;
-      x = nx;
-    }
-    return `<path d="${d}L${w},${h}Z" fill="${fill}" stroke="${LN}" stroke-width=".8"/>`;
-  }
+function mkLeaf(cls, w, h, parent) {
+  const el = document.createElement('div');
+  el.className = 'lf ' + cls;
+  el.style.width = w + 'px';
+  el.style.height = h + 'px';
+  (parent || world).appendChild(el);
+  return { el, w, h, m: '', op: -1, shOp: -1, sh: null, hidden: false };
+}
 
-  // Lit window "cut-out" with warm glow behind it.
-  function win(x, y, w, h, r, arched = false) {
-    const shape = arched
-      ? `d="M${f(x)},${f(y + h)}V${f(y + w / 2)}A${f(w / 2)},${f(w / 2)} 0 0 1 ${f(x + w)},${f(y + w / 2)}V${f(y + h)}Z"`
-      : `d="M${f(x)},${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z"`;
-    return `<g class="glow" ${delay(r)}><path ${shape} fill="#ffb347" filter="url(#glow)"/></g>` +
-      `<path ${shape} fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>` +
-      `<path d="M${f(x + w / 2)},${f(y + (arched ? w * .2 : 0))}V${f(y + h)}M${f(x)},${f(y + h * .55)}H${f(x + w)}" stroke="${P1}" stroke-width="1.6" fill="none"/>` +
-      `<path d="M${f(x - 2)},${f(y + h)}h${f(w + 4)}v3h${f(-w - 4)}Z" fill="${P0}" stroke="${LN}" stroke-width=".6"/>`;
-  }
+/* Position a leaf so that its local (px, py) maps to o + px*u + py*v. */
+function place(L, o, u, v) {
+  const n = norm(cross(u, v));
+  const m = 'matrix3d(' + r4(u[0]) + ',' + r4(u[1]) + ',' + r4(u[2]) + ',0,' + r4(v[0]) + ',' + r4(v[1]) + ',' + r4(v[2]) + ',0,' +
+    r4(n[0]) + ',' + r4(n[1]) + ',' + r4(n[2]) + ',0,' + r4(o[0]) + ',' + r4(o[1]) + ',' + r4(o[2]) + ',1)';
+  if (m !== L.m) { L.m = m; L.el.style.transform = m; }
+}
+function setOp(L, a) {
+  a = Math.round(a * 100) / 100;
+  if (a !== L.op) { L.op = a; L.el.style.opacity = a; }
+}
+function hide(L, h) { if (h !== L.hidden) { L.hidden = h; L.el.style.visibility = h ? 'hidden' : ''; } }
 
-  function lamp(x, by, h, r) {
-    return `<path d="M${x},${by}V${by - h}" stroke="${P1}" stroke-width="3.2" fill="none"/>` +
-      `<path class="ink" d="M${x},${by}V${by - h}" stroke="${LN}" stroke-width=".6" fill="none"/>` +
-      `<g class="glow" ${delay(r)}><circle cx="${x}" cy="${by - h - 7}" r="11" fill="#ffb347" filter="url(#bigglow)"/></g>` +
-      `<path d="M${x - 6},${by - h}L${x - 4},${by - h - 14}H${x + 4}L${x + 6},${by - h}Z" fill="url(#winG)" stroke="${LN}" stroke-width=".7"/>` +
-      `<path d="M${x - 7},${by - h - 14}L${x},${by - h - 20}L${x + 7},${by - h - 14}Z" fill="${P0}" stroke="${LN}" stroke-width=".7"/>`;
-  }
+/* Lambert shading of a face with outward normal n; written to the face's overlay as opacity. */
+function shadeFace(L, n, extra) {
+  const d = dot(n, LIGHT);
+  const lit = 0.80 + 0.22 * Math.max(0, d) - 0.10 * Math.max(0, -d) - (extra || 0);
+  const a = Math.round(clamp((1 - lit) * 0.92, 0, 0.62) * 100) / 100;
+  if (a !== L.shOp && L.sh) { L.shOp = a; L.sh.style.opacity = a; }
+}
 
-  function cottage(x, by, w, h, rh, r, o = {}) {
-    const cx = x + w / 2, ey = by - h, chx = x + w * (o.chim ?? .66), cw = w * .13;
-    let s = '';
-    s += `<rect x="${f(chx)}" y="${f(ey - rh * .95)}" width="${f(cw)}" height="${f(rh * .95)}" fill="${P2}" stroke="${LN}" stroke-width=".8"/>`;
-    s += `<rect x="${f(chx - 2.5)}" y="${f(ey - rh * .95 - 4)}" width="${f(cw + 5)}" height="7" rx="3.5" fill="${P0}" stroke="${LN}" stroke-width=".7"/>`;
-    s += `<rect x="${f(x)}" y="${f(ey)}" width="${f(w)}" height="${f(h)}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
-    let d = '';
-    for (let yy = ey + 10; yy < by - 3; yy += 10) d += `M${f(x + 3)},${f(yy)}H${f(x + w - 3)}`;
-    s += `<path class="ink" d="${d}" stroke="${LN}" stroke-width=".55" opacity=".55" fill="none"/>`;
-    s += `<path d="M${f(x - w * .13)},${f(ey + 6)}L${f(cx)},${f(ey - rh)}L${f(x + w * 1.13)},${f(ey + 6)}Q${f(cx)},${f(ey + 1)} ${f(x - w * .13)},${f(ey + 6)}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
-    s += `<path class="ink" d="M${f(x - w * .02)},${f(ey - 1)}L${f(cx)},${f(ey - rh + 13)}L${f(x + w * 1.02)},${f(ey - 1)}" fill="none" stroke="${LN}" stroke-width=".6"/>`;
-    // attic round window
-    const ar = rh * .11;
-    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${f(ey - rh * .36)}" r="${f(ar)}" fill="#ffb347" filter="url(#glow)"/></g>`;
-    s += `<circle cx="${f(cx)}" cy="${f(ey - rh * .36)}" r="${f(ar)}" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>`;
-    s += `<path d="M${f(cx - ar)},${f(ey - rh * .36)}H${f(cx + ar)}M${f(cx)},${f(ey - rh * .36 - ar)}V${f(ey - rh * .36 + ar)}" stroke="${P1}" stroke-width="1.2"/>`;
-    // windows & door
-    const ww = w * .2, wh = h * .3, wy = ey + h * .2;
-    s += win(x + w * .09, wy, ww, wh, r);
-    s += win(x + w * .71, wy, ww, wh, r);
-    const dw = w * .2, dh = h * .46, dx = cx - dw / 2;
-    s += `<path d="M${f(dx)},${by}V${f(by - dh + dw / 2)}A${f(dw / 2)},${f(dw / 2)} 0 0 1 ${f(dx + dw)},${f(by - dh + dw / 2)}V${by}Z" fill="${P2}" stroke="${LN}" stroke-width=".8"/>`;
-    s += `<circle cx="${f(cx)}" cy="${f(by - dh * .62)}" r="${f(dw * .26)}" fill="none" stroke="${RIB}" stroke-width="1.6"/>`;
-    // snow on eave
-    s += `<path d="M${f(x - w * .13)},${f(ey + 6)}q${f(w * .08)},6 ${f(w * .16)},1 q${f(w * .06)},5 ${f(w * .12)},0" fill="${P0}" stroke="${LN}" stroke-width=".6"/>`;
-    return s;
-  }
-
-  function church(x, by, w, h, rh, tw, th, sh, r) {
-    const cx = x + w / 2, ey = by - h, tx = cx - tw / 2, ty = by - th;
-    let s = '';
-    s += `<rect x="${x}" y="${ey}" width="${w}" height="${h}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
-    s += `<path d="M${f(x - 10)},${ey + 5}L${f(cx)},${f(ey - rh)}L${f(x + w + 10)},${ey + 5}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
-    s += win(x + 10, ey + 26, 15, 40, r, true);
-    s += win(x + w - 25, ey + 26, 15, 40, r, true);
-    // tower
-    s += `<rect x="${f(tx)}" y="${ty}" width="${tw}" height="${th}" fill="${P1}" stroke="${LN}" stroke-width=".8"/>`;
-    s += `<path class="ink" d="M${f(tx + 4)},${ty + 6}H${f(tx + tw - 4)}M${f(tx + 4)},${ty + 52}H${f(tx + tw - 4)}" stroke="${LN}" stroke-width=".6" fill="none"/>`;
-    s += win(cx - 8, ty + 13, 16, 30, r, true);
-    // spire
-    s += `<path d="M${f(tx - 5)},${ty + 2}L${f(cx)},${ty - sh}L${f(tx + tw + 5)},${ty + 2}Z" fill="${P0}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>`;
-    s += `<path class="ink" d="M${f(cx)},${ty - sh + 10}V${ty - 2}" stroke="${LN}" stroke-width=".6" fill="none"/>`;
-    s += `<path d="M${f(cx)},${ty - sh - 15}V${ty - sh + 2}M${f(cx - 6)},${ty - sh - 9}H${f(cx + 6)}" stroke="${P1}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
-    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${ty - sh - 9}" r="5" fill="#ffc861" filter="url(#glow)"/></g>`;
-    // rose window
-    const ry = ty + 72, rr = 12;
-    s += `<g class="glow" ${delay(r)}><circle cx="${f(cx)}" cy="${ry}" r="${rr + 2}" fill="#ffb347" filter="url(#glow)"/></g>`;
-    s += `<circle cx="${f(cx)}" cy="${ry}" r="${rr}" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>`;
-    let sp = '';
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; sp += `M${f(cx)},${ry}L${f(cx + Math.cos(a) * rr)},${f(ry + Math.sin(a) * rr)}`; }
-    s += `<path d="${sp}" stroke="${P1}" stroke-width="1.3"/><circle cx="${f(cx)}" cy="${ry}" r="3" fill="${P1}"/>`;
-    // door
-    const dw = 22, dh = 40;
-    s += `<g class="glow" ${delay(r)}><path d="M${f(cx - dw / 2)},${by}V${by - dh + dw / 2}A${dw / 2},${dw / 2} 0 0 1 ${f(cx + dw / 2)},${by - dh + dw / 2}V${by}Z" fill="#ffb347" filter="url(#glow)"/></g>`;
-    s += `<path d="M${f(cx - dw / 2)},${by}V${by - dh + dw / 2}A${dw / 2},${dw / 2} 0 0 1 ${f(cx + dw / 2)},${by - dh + dw / 2}V${by}Z" fill="url(#winG)" stroke="${LN}" stroke-width=".7"/>`;
-    s += `<path d="M${f(cx)},${by - dh}V${by}" stroke="${P2}" stroke-width="1.4"/>`;
-    return s;
-  }
-
-  // Reindeer, local coords: ground at y=0, facing right.
-  function deer(x, by, s, r, pose = 0) {
-    const legs = pose
-      ? 'M20,-34L32,-26L42,-28M13,-34L22,-22L30,-20M-18,-34L-32,-30L-44,-34M-12,-34L-24,-24L-36,-22'
-      : 'M20,-34L27,-17L24,0M13,-34L11,-16L15,0M-18,-34L-27,-18L-24,0M-12,-34L-8,-17L-12,0';
-    return `<g transform="translate(${f(x)},${f(by)}) scale(${s})">` +
-      `<path d="${legs}" fill="none" stroke="${P1}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<ellipse cx="-29" cy="-47" rx="5.5" ry="3.2" transform="rotate(-30 -29 -47)" fill="${P0}"/>` +
-      `<ellipse cx="0" cy="-40" rx="30" ry="12.5" fill="${P1}"/>` +
-      `<path d="M14,-44Q32,-50 37,-70" fill="none" stroke="${P1}" stroke-width="11" stroke-linecap="round"/>` +
-      `<ellipse cx="45" cy="-72" rx="10.5" ry="6" transform="rotate(20 45 -72)" fill="${P1}"/>` +
-      `<path d="M35,-77l-9,-5l5,8z" fill="${P1}"/>` +
-      `<path d="M37,-77C33,-88 34,-96 28,-106M34,-90L25,-94M33,-98L38,-105M41,-78C43,-90 48,-96 46,-109M45,-92L53,-94M47,-100L41,-105" fill="none" stroke="${P1}" stroke-width="2.5" stroke-linecap="round"/>` +
-      `<path class="ink" d="M-24,-33Q0,-26 22,-34M22,-52Q28,-58 31,-66" fill="none" stroke="${LN}" stroke-width=".8"/>` +
-      `<circle class="ink" cx="48" cy="-74" r="1.1" fill="${LN}"/>` +
-      `<g class="glow" ${delay(r)}><circle cx="24" cy="-50" r="4" fill="#ffc861" filter="url(#glow)"/></g>` +
-      `<circle cx="24" cy="-50" r="2.6" fill="url(#winG)"/>` +
-      `</g>`;
-  }
-
-  // Sleigh, local coords: ground at y=0, front at right.
-  function sleigh(x, by, s, r) {
-    return `<g transform="translate(${f(x)},${f(by)}) scale(${s})">` +
-      `<path d="M10,0H150Q180,0 182,-18Q183,-30 172,-29Q164,-28 167,-21M10,0Q0,0 2,-9" fill="none" stroke="${P1}" stroke-width="5" stroke-linecap="round"/>` +
-      `<path d="M40,0V-19M120,0V-19" stroke="${P1}" stroke-width="4"/>` +
-      `<rect x="56" y="-88" width="26" height="24" fill="${P0}" stroke="${LN}" stroke-width=".8"/>` +
-      `<path d="M69,-88V-64M56,-76H82" stroke="${RIB}" stroke-width="2"/>` +
-      `<path d="M69,-88q-8,-8 -10,-1q5,3 10,1q8,-8 10,-1q-5,3 -10,1" fill="none" stroke="${RIB}" stroke-width="1.4"/>` +
-      `<rect x="84" y="-100" width="30" height="36" fill="${P1}" stroke="${LN}" stroke-width=".8"/>` +
-      `<path d="M99,-100V-64M84,-84H114" stroke="${RIB}" stroke-width="2"/>` +
-      `<path d="M112,-64C104,-80 110,-98 124,-96C138,-98 142,-80 136,-64Z" fill="${P2}" stroke="${LN}" stroke-width=".8"/>` +
-      `<path d="M18,-18C8,-50 14,-86 34,-88C44,-89 46,-76 40,-70C52,-64 112,-64 128,-64C146,-64 150,-46 160,-42C172,-38 180,-50 172,-58C190,-52 186,-20 156,-18Z" fill="${P1}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/>` +
-      `<path class="ink" d="M38,-30C60,-50 104,-50 132,-32M148,-30c6,-7 15,-2 10,6M28,-30c-4,-18 0,-36 8,-44" fill="none" stroke="${LN}" stroke-width=".8"/>` +
-      `<path d="M172,-58V-70" stroke="${P1}" stroke-width="2"/>` +
-      `<g class="glow" ${delay(r)}><circle cx="172" cy="-76" r="9" fill="#ffb347" filter="url(#bigglow)"/></g>` +
-      `<rect x="168" y="-81" width="8" height="10" rx="1.5" fill="url(#winG)" stroke="${LN}" stroke-width=".6"/>` +
-      `<path d="M167,-81L172,-86L177,-81Z" fill="${P0}" stroke="${LN}" stroke-width=".6"/>` +
-      `</g>`;
-  }
-
-  // Six-armed snowflake as a stroke path.
-  function flake(cx, cy, r, o = {}) {
-    const br = o.branches || [[.38, .32], [.62, .25], [.84, .14]];
-    let d = '';
-    for (let k = 0; k < 6; k++) {
-      const a = (k * 60 - 90 + (o.rot || 0)) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
-      const i0 = o.inner || 0;
-      d += `M${f(cx + ux * r * i0)},${f(cy + uy * r * i0)}L${f(cx + ux * r)},${f(cy + uy * r)}`;
-      for (const [t, l] of br) {
-        for (const sg of [-1, 1]) {
-          const bx = cx + ux * t * r, by = cy + uy * t * r, b = a + sg * 55 * Math.PI / 180;
-          d += `M${f(bx)},${f(by)}L${f(bx + Math.cos(b) * l * r)},${f(by + Math.sin(b) * l * r)}`;
-        }
-      }
-    }
-    if (o.hex) {
-      const hr = o.hex * r;
-      for (let k = 0; k <= 6; k++) {
-        const a = (k * 60 - 60 + (o.rot || 0)) * Math.PI / 180;
-        d += (k ? 'L' : 'M') + f(cx + Math.cos(a) * hr) + ',' + f(cy + Math.sin(a) * hr);
-      }
-    }
-    return d;
-  }
-
-  const star4 = (x, y, r) => `M${f(x)},${f(y - r)}Q${f(x)},${f(y)} ${f(x + r)},${f(y)}Q${f(x)},${f(y)} ${f(x)},${f(y + r)}Q${f(x)},${f(y)} ${f(x - r)},${f(y)}Q${f(x)},${f(y)} ${f(x)},${f(y - r)}Z`;
-  function star5(x, y, r) {
-    let d = '';
-    for (let k = 0; k < 10; k++) {
-      const a = (k * 36 - 90) * Math.PI / 180, rr = k % 2 ? r * .45 : r;
-      d += (k ? 'L' : 'M') + f(x + Math.cos(a) * rr) + ',' + f(y + Math.sin(a) * rr);
-    }
-    return d + 'Z';
-  }
-
-  /* ---------- Pop-up piece artwork ---------- */
-  function forestArt(VW, VH) {
-    const r = rng(11);
-    let back = '', front = '';
-    for (let i = 0; i < 10; i++) {
-      const cx = 30 + i * (VW - 60) / 9 + (r() - .5) * 26;
-      const h = 150 + r() * 80;
-      back += pine(cx, VH - 14, h * .5, h, 4, P2);
-    }
-    const fronts = [70, 165, 255, 350, 450, 548, 645, 735, 830];
-    fronts.forEach((cx, i) => {
-      const h = Math.min(VH - 22, 390 - Math.abs(cx - VW / 2) * .42 + (r() - .5) * 50);
-      front += pine(cx + (r() - .5) * 20, VH - 12, h * .44, h, 5, P1);
-    });
-    return `<g filter="url(#paper)">${back}${front}${ground(VW, VH, VH - 22, 12, 55, r)}</g>`;
-  }
-
-  function villageArt(VW, VH) {
-    const r = rng(23), by = VH - 22;
-    let s = '';
-    s += pine(26, by + 4, 48, 128, 3, P2) + pine(694, by + 4, 46, 120, 3, P2) + pine(418, by + 2, 38, 96, 3, P2) + pine(162, by, 34, 84, 3, P2);
-    s += cottage(42, by, 104, 92, 62, r);
-    s += cottage(178, by, 84, 72, 50, r, { chim: .2 });
-    s += church(278, by, 124, 100, 56, 46, 188, 82, r);
-    s += cottage(438, by, 98, 86, 58, r);
-    s += cottage(570, by, 88, 68, 50, r, { chim: .22 });
-    s += lamp(160, by + 2, 56, r) + lamp(420, by + 2, 60, r) + lamp(672, by + 2, 52, r);
-    // fence
-    let fp = '';
-    for (let x = 92; x <= 140; x += 12) fp += `M${x},${by + 6}V${by - 16}`;
-    s += `<path d="${fp}M88,${by - 10}H144" stroke="${P1}" stroke-width="3.2" fill="none"/>`;
-    s += ground(VW, VH, by + 4, 9, 40, r);
-    return `<g filter="url(#paper)">${s}</g>`;
-  }
-
-  function treeArt(seed) {
-    return (VW, VH) => {
-      const r = rng(seed);
-      let s = pine(VW / 2, VH - 8, VW * .86, VH - 30, 5, P1);
-      // punched fairy-light holes glowing through the tree
-      const lights = [];
-      for (let i = 0; i < 12; i++) {
-        const t = .2 + r() * .72, y = 22 + t * (VH - 60);
-        const half = VW * .43 * (.32 + .68 * t) * .7;
-        lights.push([VW / 2 + (r() * 2 - 1) * half, y]);
-      }
-      s += lights.map(([x, y]) => `<g class="glow" ${delay(r)}><circle cx="${f(x)}" cy="${f(y)}" r="4.5" fill="#ffb347" filter="url(#glow)"/></g><circle cx="${f(x)}" cy="${f(y)}" r="2.3" fill="url(#winG)"/>`).join('');
-      s += `<g class="glow" ${delay(r)}><path d="${star5(VW / 2, 20, 14)}" fill="#ffc861" filter="url(#glow)"/></g>`;
-      s += `<path d="${star5(VW / 2, 20, 12)}" fill="url(#winG)" stroke="${RIB}" stroke-width=".8"/>`;
-      s += `<ellipse cx="${VW / 2}" cy="${VH - 4}" rx="${VW * .42}" ry="7" fill="${P0}" stroke="${LN}" stroke-width=".8"/>`;
-      return `<g filter="url(#paper)">${s}</g>`;
-    };
-  }
-
-  function sleighArt(VW, VH) {
-    const r = rng(5), by = VH - 18;
-    let s = '';
-    s += `<path d="M215,${by - 55}L410,${by - 55}" stroke="#e0d6c3" stroke-width="1.6" fill="none"/>`;
-    s += sleigh(8, by, 1.15, r);
-    s += deer(292, by, 1.18, r) + deer(394, by, 1.18, r);
-    for (const x of [250, 340]) s += `<g class="glow" ${delay(r)}><circle cx="${x}" cy="${by - 55}" r="4" fill="#ffc861" filter="url(#glow)"/></g><circle cx="${x}" cy="${by - 55}" r="2.4" fill="url(#winG)"/>`;
-    s += ground(VW, VH, by + 2, 7, 40, r);
-    return `<g filter="url(#paper)">${s}</g>`;
-  }
-
-  function driftArt(VW, VH) {
-    const r = rng(41);
-    let s = '';
-    let posts = '';
-    for (let x = 34; x <= 230; x += 28) posts += `<path d="M${x},${VH}V${VH - 52}L${x + 3.5},${VH - 59}L${x + 7},${VH - 52}V${VH}Z" fill="${P1}" stroke="${LN}" stroke-width=".7"/>`;
-    s += `<rect x="28" y="${VH - 44}" width="214" height="4" fill="${P1}" stroke="${LN}" stroke-width=".6"/><rect x="28" y="${VH - 28}" width="214" height="4" fill="${P1}" stroke="${LN}" stroke-width=".6"/>` + posts;
-    s += pine(704, VH - 6, 40, 64, 3, P1) + pine(742, VH - 4, 30, 46, 3, P2) + pine(470, VH - 6, 34, 52, 3, P2);
-    s += lamp(830, VH - 8, 52, r) + lamp(944, VH - 8, 46, r);
-    s += ground(VW, VH, VH - 30, 24, 120, r, P1);
-    s += ground(VW, VH, VH - 14, 12, 80, r, P0);
-    let marks = '';
-    for (let i = 0; i < 14; i++) marks += flake(40 + i * 70 + r() * 20, VH - 8 - r() * 6, 3.5, { branches: [] });
-    s += `<path class="ink" d="${marks}" stroke="${LN}" stroke-width=".7" fill="none"/>`;
-    return `<g filter="url(#paper)">${s}</g>`;
-  }
-
-  /* ---------- Back panel (inside of the cover) ---------- */
-  function skyArt() {
-    const r = rng(77);
-    let s = '';
-    // moon cut-out with backlight
-    s += `<g class="glow"><circle cx="770" cy="140" r="86" fill="#ffc35a" opacity=".55" filter="url(#bigglow)"/></g>`;
-    s += `<circle cx="770" cy="140" r="60" fill="url(#moonG)" stroke="${LN}" stroke-width=".8"/>`;
-    s += `<path d="M742,128a7,7 0 1,0 .1,0M785,162a5,5 0 1,0 .1,0M790,120a3.5,3.5 0 1,0 .1,0" fill="#f7d68a" opacity=".55"/>`;
-    let ring = '';
-    for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; ring += `M${f(770 + Math.cos(a) * 76)},${f(140 + Math.sin(a) * 76)}h.1`; }
-    s += `<path class="ink" d="${ring}" stroke="${LN}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
-    // scored snowflakes
-    s += `<path d="${flake(110, 110, 44, { hex: .2 })}${flake(915, 340, 34, { hex: .2, rot: 30 })}${flake(560, 70, 24)}${flake(410, 260, 18, { rot: 30 })}" stroke="${LN}" stroke-width="1" fill="none" stroke-linecap="round" opacity=".85"/>`;
-    // glowing star cut-outs
-    const stars = [[60, 230, 8], [190, 50, 7], [330, 120, 9], [470, 40, 6], [520, 170, 8], [640, 110, 7], [880, 60, 9], [960, 190, 6], [690, 250, 6], [260, 230, 6], [950, 100, 5], [40, 40, 5], [600, 260, 5], [880, 250, 7]];
-    stars.forEach(([x, y, rr]) => {
-      const dl = `style="animation-delay:-${f(r() * 3.4)}s"`;
-      s += `<g class="twinkle" ${dl}><path d="${star4(x, y, rr * 1.6)}" fill="#ffbf4d" filter="url(#glow)"/><path d="${star4(x, y, rr)}" fill="url(#winG)"/></g>`;
-    });
-    return s;
-  }
-  function mountainArt() {
-    const peaks = [[0, 330], [90, 262], [160, 300], [255, 200], [335, 282], [410, 238], [480, 296], [575, 190], [655, 272], [735, 228], [815, 292], [895, 214], [1000, 290]];
-    let d = 'M0,525L' + peaks.map(p => p.join(',')).join('L') + 'L1000,525Z';
-    let caps = '';
-    peaks.slice(1, -1).forEach(([px, py], i) => {
-      const [lx, ly] = peaks[i], [rx, ry] = peaks[i + 2];
-      const t = .32;
-      const ax = px + (lx - px) * t, ay = py + (ly - py) * t, bx = px + (rx - px) * t, by = py + (ry - py) * t;
-      caps += `M${f(ax)},${f(ay)}L${px},${py}L${f(bx)},${f(by)}L${f(px + (bx - px) * .55)},${f(by - 6)}L${f(px + (bx - px) * .2)},${f(by + 8)}L${f(px - (px - ax) * .25)},${f(ay - 2)}L${f(px - (px - ax) * .6)},${f(ay + 9)}Z`;
-    });
-    return `<g filter="url(#paper)"><path d="${d}" fill="${P2}" stroke="${LN}" stroke-width=".8" stroke-linejoin="round"/><path d="${caps}" fill="${P0}" stroke="${LN}" stroke-width=".6" stroke-linejoin="round"/></g>`;
-  }
-  function hillArt() {
-    const r = rng(9);
-    let s = '';
-    for (let i = 0; i < 22; i++) { const x = 10 + i * 46 + r() * 20, h = 26 + r() * 30; s += pine(x, 430 + r() * 8, h * .45, h, 3, P1, false); }
-    s += ground(1000, 700, 418, 34, 170, r, P1);
-    s += `<path class="ink" d="M0,470Q250,440 500,468T1000,462" stroke="${LN}" stroke-width=".7" fill="none"/>`;
-    return `<g filter="url(#paper)">${s}</g>`;
-  }
-  function flyArt() {
-    const r = rng(3);
-    let trail = '';
-    for (let i = 0; i < 16; i++) {
-      const t = i / 15, x = 40 + t * 240, y = 250 - Math.sin(t * Math.PI * .9) * 90 - t * 30;
-      trail += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.2 + t * 1.6)}" fill="#ffc861" ${i % 3 ? '' : 'filter="url(#glow)"'}/>`;
-    }
-    return `<g class="glow" ${delay(r)}>${trail}</g><g class="bob"><g transform="translate(276,150) rotate(-9)">` +
-      `<path d="M50,-24L170,-24" stroke="#e0d6c3" stroke-width="1" fill="none"/>` +
-      sleigh(0, 0, .42, r) + deer(110, -6, .44, r, 1) + deer(160, -10, .44, r, 1) +
-      `</g></g>`;
-  }
-
-  /* ---------- Front cover: laser-cut filigree ---------- */
-  function coverArt() {
-    const r = rng(19);
-    const CX = 500, CY = 272;
-    // Mask: white = paper kept, black = cut away
-    let cut = '';
-    cut += `<circle cx="${CX}" cy="${CY}" r="168" fill="#000"/>`;
-    for (let k = 0; k < 44; k++) { const a = k / 44 * Math.PI * 2; cut += `<circle cx="${f(CX + Math.cos(a) * 184)}" cy="${f(CY + Math.sin(a) * 184)}" r="3.6" fill="#000"/>`; }
-    for (let k = 0; k < 22; k++) {
-      const a = k / 22 * 360, x = CX + Math.cos(a * Math.PI / 180) * 206, y = CY + Math.sin(a * Math.PI / 180) * 206;
-      cut += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="3.4" ry="10" transform="rotate(${f(a + 90)} ${f(x)} ${f(y)})" fill="#000"/>`;
-    }
-    const smalls = [[150, 150, 40], [850, 150, 40], [118, 420, 26], [882, 420, 26], [260, 82, 17], [740, 82, 17], [236, 300, 15], [764, 300, 15], [92, 268, 12], [908, 268, 12], [350, 640, 10], [650, 640, 10]];
-    let sd = '';
-    smalls.forEach(([x, y, rr], i) => { sd += flake(x, y, rr, { hex: .22, rot: i % 2 ? 30 : 0 }); });
-    cut += `<path d="${sd}" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
-    // border filigree
-    let dots = '';
-    for (let x = 64; x <= 936; x += 20) dots += `<circle cx="${x}" cy="46" r="2.6"/><circle cx="${x}" cy="654" r="2.6"/>`;
-    for (let y = 66; y <= 634; y += 20) dots += `<circle cx="46" cy="${y}" r="2.6"/><circle cx="954" cy="${y}" r="2.6"/>`;
-    cut += `<g fill="#000">${dots}</g>`;
-    const corner = `<path d="M70,150C70,100 100,70 150,70M84,124C90,100 102,88 124,84M70,150c0,22 14,34 30,30M150,70c22,0 34,14 30,30" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/>` +
-      `<ellipse cx="104" cy="104" rx="5" ry="13" transform="rotate(-45 104 104)" fill="#000"/><circle cx="72" cy="72" r="5" fill="#000"/>`;
-    cut += corner + `<g transform="translate(1000,0) scale(-1,1)">${corner}</g><g transform="translate(0,700) scale(1,-1)">${corner}</g><g transform="translate(1000,700) scale(-1,-1)">${corner}</g>`;
-    // cut lettering
-    cut += `<text x="${CX}" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="80" letter-spacing="1" fill="#000">Merry Christmas</text>`;
-    cut += `<text x="${CX}" y="602" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="9" fill="#000">AND A JOYFUL NEW YEAR</text>`;
-    cut += `<path d="M300,594H330M670,594H700" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>`;
-
-    const top = `<defs><mask id="coverCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="700"><rect width="1000" height="700" fill="#fff"/>${cut}</mask></defs>` +
-      `<g mask="url(#coverCut)"><rect width="1000" height="700" fill="#fbf9f5" filter="url(#paper)"/>` +
-      `<rect x="26" y="26" width="948" height="648" rx="10" fill="none" stroke="${LN}" stroke-width="1.2"/>` +
-      `<rect x="32" y="32" width="936" height="636" rx="8" fill="none" stroke="${LN}" stroke-width=".6" stroke-dasharray="2 5"/>` +
-      `<circle cx="${CX}" cy="${CY}" r="174" fill="none" stroke="${LN}" stroke-width="1"/>` +
-      `<circle cx="${CX}" cy="${CY}" r="224" fill="none" stroke="${LN}" stroke-width=".7" stroke-dasharray="1 6" stroke-linecap="round"/></g>`;
-
-    // Middle paper layer: a free-standing snowflake seen through the window
-    const mid = `<g filter="url(#paper)">` +
-      `<path d="${flake(CX, CY, 150, { hex: .2, inner: .1, branches: [[.36, .3], [.6, .26], [.82, .15]] })}" stroke="${P0}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +
-      `<path d="${flake(CX, CY, 150, { hex: .2, inner: .1, branches: [[.36, .3], [.6, .26], [.82, .15]] })}" stroke="${LN}" stroke-width="1" stroke-linecap="round" fill="none" opacity=".7"/>` +
-      Array.from({ length: 6 }, (_, k) => { const a = (k * 60 - 90) * Math.PI / 180; return `<circle cx="${f(CX + Math.cos(a) * 150)}" cy="${f(CY + Math.sin(a) * 150)}" r="9" fill="${P0}" stroke="${LN}" stroke-width=".8"/>`; }).join('') +
-      `<circle cx="${CX}" cy="${CY}" r="22" fill="${P0}" stroke="${LN}" stroke-width=".8"/>` +
-      `<path d="${flake(CX, CY, 18, { branches: [], rot: 30 })}" stroke="${LN}" stroke-width="1" fill="none"/>` +
-      `</g>`;
-    return { top, mid };
-  }
-
-  /* ---------- Base inside decoration ---------- */
-  function baseDecor() {
-    const sprig = `<path d="M0,0c10,-6 22,-6 30,2c-10,5 -22,5 -30,-2zM0,0c-2,-12 4,-22 14,-26c1,10 -5,21 -14,26z" fill="none" stroke="${RIB}" stroke-width="1.1"/><circle cx="-4" cy="-6" r="3" fill="none" stroke="${RIB}" stroke-width="1.1"/><circle cx="3" cy="-9" r="2.4" fill="none" stroke="${RIB}" stroke-width="1.1"/>`;
-    return `<rect x="16" y="16" width="968" height="668" rx="8" fill="none" stroke="${LN}" stroke-width="1.1"/>` +
-      `<rect x="24" y="24" width="952" height="652" rx="6" fill="none" stroke="#e5d4a8" stroke-width=".8" stroke-dasharray="2 6" stroke-linecap="round"/>` +
-      `<path d="M0,2H1000" stroke="#cfc3ab" stroke-width="1.2"/>` +
-      `<g transform="translate(500,472)"><path d="M-120,0C-80,0 -50,-10 -18,-2M120,0C80,0 50,-10 18,-2" fill="none" stroke="${RIB}" stroke-width="1.1"/><path d="${star5(0, -4, 9)}" fill="none" stroke="${RIB}" stroke-width="1.1"/></g>` +
-      `<g transform="translate(60,640)">${sprig}</g><g transform="translate(940,640) scale(-1,1)">${sprig}</g>`;
-  }
-
-  /* =========================================================
-     Build DOM
-     ========================================================= */
-  const $ = id => document.getElementById(id);
-  const stage = $('stage'), cam = $('cam'), base = $('base'), cover = $('cover'), inner = $('inner');
-  const baseShade = $('baseShade'), innerShade = $('innerShade');
-  const svg = (vw, vh, body) => `<svg viewBox="0 0 ${f(vw)} ${f(vh)}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
-
-  $('baseDecor').innerHTML = baseDecor();
-  $('sky').innerHTML = skyArt();
-  const cv = coverArt();
-  $('coverTop').innerHTML = cv.top;
-  $('coverMid').innerHTML = cv.mid;
-
-  // Raised layers on the back panel (foam-tape style), they spring forward as the card opens.
-  const LAYERS = [
-    // z1 is a fraction of card width; vh is the layer's height in panel units (layers stop where their art stops).
-    { art: mountainArt(), z0: .4, z1: .01, vh: 525 },
-    { art: hillArt(), z0: .8, z1: .022, vh: 700 },
-    { art: flyArt(), z0: 1.2, z1: .045, vh: 340 },
-  ];
-  LAYERS.forEach(L => {
-    const el = document.createElement('div');
-    el.className = 'layer';
-    el.style.bottom = 'auto';
-    el.style.height = (L.vh / 7) + '%';
-    el.innerHTML = svg(1000, L.vh, L.art);
-    inner.insertBefore(el, innerShade);
-    L.el = el;
-  });
-
-  // Pop-up pieces on the base. d = hinge line (fraction of depth from spine), h = height (fraction of depth).
-  // Pieces fold forward (face down, away from the spine) when closed, like real parallel-fold pop-ups.
-  const POPS = [
-    { x: .05, d: .10, w: .90, h: .60, start: 45, z: 3.2, art: forestArt },
-    { x: .14, d: .28, w: .72, h: .46, start: 50, z: 2.6, art: villageArt, glowPool: true },
-    { x: .035, d: .45, w: .17, h: .45, start: 56, z: 2.0, art: treeArt(31), cross: true },
-    { x: .80, d: .43, w: .16, h: .40, start: 58, z: 1.8, art: treeArt(57), cross: true },
-    { x: .33, d: .54, w: .46, h: .24, start: 62, z: 1.3, art: sleighArt },
-    { x: 0, d: .645, w: 1.0, h: .14, start: 67, z: .7, art: driftArt },
-  ];
-  const msgEl = $('msg');
-  POPS.forEach(c => {
-    const vw = c.w * 1000, vh = c.h * 700, markup = svg(vw, vh, c.art(vw, vh));
-    // cast shadow on the base, behind the piece (light from the front)
-    const sh = document.createElement('div');
-    sh.className = 'decal';
-    if (c.cross) {
-      sh.style.cssText = `left:${(c.x - .03) * 100}%;width:${(c.w + .06) * 100}%;top:${(c.d - .07) * 100}%;height:${.09 * 100}%;background:radial-gradient(ellipse at 50% 80%,rgba(70,48,26,.32),rgba(70,48,26,0) 70%)`;
-    } else {
-      const len = Math.min(.1, c.d - .01);
-      sh.style.cssText = `left:${c.x * 100}%;width:${c.w * 100}%;top:${(c.d - len) * 100}%;height:${len * 100}%;background:linear-gradient(to top,rgba(70,48,26,.3),rgba(70,48,26,.08) 55%,rgba(70,48,26,0))`;
-    }
-    base.insertBefore(sh, msgEl);
-    c.shadow = sh;
-    if (c.glowPool) {
-      const g = document.createElement('div');
-      g.className = 'decal';
-      g.style.cssText = `left:${(c.x + .05) * 100}%;width:${(c.w - .1) * 100}%;top:${(c.d - .01) * 100}%;height:16%;background:radial-gradient(ellipse at 50% 0%,rgba(255,186,90,.42),rgba(255,186,90,0) 70%)`;
-      base.insertBefore(g, msgEl);
-      c.pool = g;
-    }
-    const el = document.createElement('div');
-    el.className = 'pop' + (c.cross ? ' cross' : '');
-    el.style.cssText = `left:${c.x * 100}%;top:${(c.d - c.h) * 100}%;width:${c.w * 100}%;height:${c.h * 100}%`;
-    el.innerHTML = c.cross
-      ? `<div class="plane a">${markup}</div><div class="plane b">${markup}</div>`
-      : `<div class="face">${markup}</div><div class="back">${markup}</div>`;
-    base.insertBefore(el, msgEl);
-    c.el = el;
-    if (c.cross) c.planeB = el.querySelector('.plane.b');
-  });
-
-  /* =========================================================
-     Greeting message (editable, saved locally, shareable via URL hash)
-     ========================================================= */
-  const DEFAULT = { m: 'Wishing you a season of warm light,\nsoft snow and every kind of joy.', f: 'With love, from all of us' };
-  const store = {
-    get() { try { return JSON.parse(localStorage.getItem('popcard-msg') || 'null'); } catch (e) { return null; } },
-    set(v) { try { localStorage.setItem('popcard-msg', JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
-  };
-  let greeting = { ...DEFAULT };
+/* ===================== 3. Paper grain (generated once, reused everywhere) ===================== */
+(function makeGrain() {
   try {
-    const hp = new URLSearchParams(location.hash.slice(1));
-    if (hp.has('m') || hp.has('f')) greeting = { m: hp.get('m') ?? DEFAULT.m, f: hp.get('f') ?? DEFAULT.f };
-    else { const s = store.get(); if (s && typeof s.m === 'string') greeting = { m: s.m, f: String(s.f ?? '') }; }
-  } catch (e) { /* ignore malformed hash */ }
-
-  function renderMessage() {
-    msgEl.textContent = '';
-    const lines = greeting.m.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3);
-    lines.forEach((t, i) => {
-      const d = document.createElement('div');
-      d.className = 'line';
-      d.textContent = t;
-      d.style.transitionDelay = (i * .9) + 's';
-      msgEl.appendChild(d);
-    });
-    if (greeting.f.trim()) {
-      const s = document.createElement('div');
-      s.className = 'line sig';
-      s.textContent = greeting.f.trim();
-      s.style.transitionDelay = (lines.length * .9 + .2) + 's';
-      msgEl.appendChild(s);
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const g = c.getContext('2d'), im = g.createImageData(160, 160), d = im.data;
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = rnd();
+      d[i] = 120; d[i + 1] = 104; d[i + 2] = 84;
+      d[i + 3] = v < 0.5 ? v * 26 : (v - 0.5) * 8;
     }
-    // shrink long messages so they stay within the flap
-    const len = greeting.m.length;
-    msgEl.style.fontSize = '';
-    msgEl.querySelectorAll('.line:not(.sig)').forEach(l => {
-      l.style.fontSize = `calc(var(--W) * ${len > 90 ? .032 : len > 70 ? .036 : .041})`;
-    });
-  }
-  renderMessage();
-
-  /* =========================================================
-     Layout
-     ========================================================= */
-  let W = 520, H = 364;
-  function layout() {
-    const vw = innerWidth, vh = innerHeight;
-    W = Math.max(240, Math.min(vw * .9, 600, (vh - 140) * .8));
-    H = W * .7;
-    document.documentElement.style.setProperty('--W', W + 'px');
-    sizeSnow();
-  }
-
-  /* =========================================================
-     State, animation & rendering
-     ========================================================= */
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const OPEN_DEG = 100;           // fully open angle between cover and base
-  const LIFT_END = 97;            // all pieces upright by this angle
-  const S = { p: 0, anim: null, drag: null, mx: 0, my: 0, yaw: 0, tilt: 0, hover: false, written: false, opened: false };
-
-  function animateTo(to, dur) {
-    return new Promise(res => {
-      const from = S.p;
-      if (reduced) dur = Math.min(dur, 350);
-      dur = dur * Math.max(.25, Math.abs(to - from));
-      S.anim = { from, to, t0: performance.now(), dur: Math.max(1, dur), res };
-    });
-  }
-  const openCard = () => animateTo(1, 2600);
-  const closeCard = () => animateTo(0, 1700);
-  let replayToken = 0;
-  async function replay() {
-    const tok = ++replayToken;
-    if (S.p > .02) { await closeCard(); if (tok !== replayToken) return; await new Promise(r => setTimeout(r, 450)); }
-    if (tok !== replayToken) return;
-    openCard();
-  }
-  function toggle() { replayToken++; (S.anim ? S.anim.to : S.p) > .5 ? closeCard() : openCard(); }
-
-  const toggleBtn = $('toggleBtn'), hint = $('hint');
-
-  function render() {
-    const p = S.p, th = p * OPEN_DEG, e = easeInOut(p);
-
-    // Cover: hinged at the spine; lies face-down on the base when closed.
-    cover.style.transform = `translateZ(${f((1 - p) * 5 + .4)}px) rotateX(${(-(180 - th)).toFixed(2)}deg)`;
-    innerShade.style.opacity = (clamp(1 - th / 75) * .9).toFixed(3);
-    baseShade.style.opacity = (clamp(1 - th / 95) * .9).toFixed(3);
-
-    // Pop-up pieces stand up once the card passes 45°. Each piece is held back so it never passes
-    // through the back panel (plus its raised layers) or a piece standing behind it.
-    // Side profile: x = distance forward from the spine, y = height above the base, both in units of card depth.
-    const lp = smooth(clamp((th - 40) / (LIFT_END - 40)));
-    const thR = th * Math.PI / 180;
-    const walls = [{ hx: 0, a: thR, m: LAYERS[2].z1 / .7 * lp + .015, x0: 0, x1: 1 }];
-    POPS.forEach(c => {
-      const L = clamp((th - c.start) / (LIFT_END - c.start));
-      const want = 90 * (L >= 1 ? 1 : easeOutBack(L)) * Math.PI / 180;
-      const blockers = walls.filter(w => w.x1 > c.x && w.x0 < c.x + c.w);
-      const fits = phi => {
-        const x = c.d + c.h * Math.cos(phi), y = c.h * Math.sin(phi);
-        return blockers.every(w => (x - w.hx) * Math.sin(w.a) - y * Math.cos(w.a) >= w.m);
-      };
-      let phi = want;
-      if (want > 0 && !fits(want)) {
-        let lo = 0, hi = want;
-        for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; fits(mid) ? lo = mid : hi = mid; }
-        phi = lo;
+    g.putImageData(im, 0, 0);
+    g.strokeStyle = 'rgba(130,110,80,0.07)'; g.lineWidth = 0.6;
+    for (let k = 0; k < 70; k++) {                     // short fibres, wrapped so the tile is seamless
+      const x = rnd() * 160, y = rnd() * 160, a = rnd() * Math.PI, l = 4 + rnd() * 9;
+      for (const ox of [-160, 0, 160]) for (const oy of [-160, 0, 160]) {
+        g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke();
       }
-      walls.push({ hx: c.d, a: Math.max(phi, .02), m: .012, x0: c.x, x1: c.x + c.w });
-      const k = phi / (Math.PI / 2);
-      c.el.style.transform = `translateZ(${c.z}px) rotateX(${(-180 + 90 * k).toFixed(2)}deg)`;
-      if (c.planeB) c.planeB.style.transform = `rotateY(${(90 * smooth(clamp(k))).toFixed(2)}deg)`;
-      c.shadow.style.opacity = smooth(clamp(k)).toFixed(3);
-      if (c.pool) c.pool.style.opacity = smooth(clamp(k)).toFixed(3);
-    });
-    LAYERS.forEach(L => { L.el.style.transform = `translateZ(${f(L.z0 + (L.z1 * W - L.z0) * lp)}px)`; });
-
-    // Camera: look at the closed cover almost head-on, then rise above the open scene.
-    const amt = .35 + .65 * e;
-    const pitch = lerp(14, 52, e) + S.tilt * amt;
-    const yaw = lerp(-3, 0, e) + S.yaw * amt;
-    const ty = lerp(0, .3, e) * W;
-    const sc = lerp(1.06, 1, e);
-    cam.style.transform = `translateY(${f(ty)}px) scale(${sc.toFixed(4)}) rotateX(${pitch.toFixed(2)}deg) rotateZ(${yaw.toFixed(2)}deg)`;
-
-    // Handwriting appears once fully open; resets when closing.
-    if (!S.written && p > .93) { S.written = true; base.classList.add('written'); }
-    else if (S.written && p < .55) { S.written = false; base.classList.remove('written'); }
-
-    const isOpen = (S.anim ? S.anim.to : (p > .5 ? 1 : 0)) > .5;
-    const label = isOpen ? 'Close card' : 'Open card';
-    if (toggleBtn.textContent !== label) toggleBtn.textContent = label;
-    stage.setAttribute('aria-pressed', String(isOpen));
-    if (p > .6 && !S.opened) { S.opened = true; hint.classList.add('hide'); }
-  }
-
-  function frame(now) {
-    if (S.anim) {
-      const a = S.anim, k = clamp((now - a.t0) / a.dur);
-      S.p = a.from + (a.to - a.from) * easeInOut(k);
-      if (k >= 1) { S.p = a.to; S.anim = null; a.res(); }
     }
-    // parallax smoothing
-    const tYaw = S.hover && !S.drag ? S.mx * 16 : 0;
-    const tTilt = S.hover && !S.drag ? S.my * 10 : 0;
-    S.yaw += (tYaw - S.yaw) * .07;
-    S.tilt += (tTilt - S.tilt) * .07;
-    render();
-    drawSnow(now);
-    requestAnimationFrame(frame);
-  }
-
-  /* =========================================================
-     Input: click to toggle, drag up/down to fold, parallax on hover
-     ========================================================= */
-  stage.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
-    stage.setPointerCapture(ev.pointerId);
-    S.drag = { id: ev.pointerId, y0: ev.clientY, x0: ev.clientX, p0: S.p, moved: false, lastY: ev.clientY, lastT: performance.now(), v: 0 };
-  });
-  stage.addEventListener('pointermove', ev => {
-    const r = stage.getBoundingClientRect();
-    S.mx = (ev.clientX - r.left) / r.width - .5;
-    S.my = (ev.clientY - r.top) / r.height - .5;
-    S.hover = ev.pointerType === 'mouse' || !!S.drag;
-    const d = S.drag;
-    if (!d || d.id !== ev.pointerId) return;
-    const dy = ev.clientY - d.y0;
-    if (!d.moved && Math.hypot(dy, ev.clientX - d.x0) > 6) {
-      d.moved = true; replayToken++; S.anim = null; stage.classList.add('dragging');
-    }
-    if (d.moved) {
-      S.p = clamp(d.p0 - dy / (H * 1.25));
-      const now = performance.now(), dt = Math.max(1, now - d.lastT);
-      d.v = lerp(d.v, -(ev.clientY - d.lastY) / (H * 1.25) / dt * 1000, .4);
-      d.lastY = ev.clientY; d.lastT = now;
-    }
-  });
-  function endDrag(ev) {
-    const d = S.drag;
-    if (!d || d.id !== ev.pointerId) return;
-    S.drag = null;
-    stage.classList.remove('dragging');
-    if (!d.moved) { toggle(); return; }
-    const proj = S.p + d.v * .25;
-    proj > .5 ? animateTo(1, 1800) : animateTo(0, 1400);
-  }
-  stage.addEventListener('pointerup', endDrag);
-  stage.addEventListener('pointercancel', endDrag);
-  stage.addEventListener('pointerleave', () => { if (!S.drag) S.hover = false; });
-  stage.addEventListener('keydown', ev => {
-    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
-  });
-
-  toggleBtn.addEventListener('click', toggle);
-  $('replayBtn').addEventListener('click', replay);
-
-  /* =========================================================
-     Editor
-     ========================================================= */
-  const editor = $('editor'), editBtn = $('editBtn'), msgIn = $('msgIn'), fromIn = $('fromIn'), note = $('edNote');
-  function setEditor(open) {
-    editor.hidden = !open;
-    editBtn.setAttribute('aria-expanded', String(open));
-    if (open) {
-      msgIn.value = greeting.m; fromIn.value = greeting.f; note.textContent = '';
-      if (S.p < .9) { replayToken++; openCard(); }
-      msgIn.focus();
-    }
-  }
-  editBtn.addEventListener('click', () => setEditor(editor.hidden));
-  $('doneBtn').addEventListener('click', () => { setEditor(false); editBtn.focus(); });
-  editor.addEventListener('keydown', ev => { if (ev.key === 'Escape') { setEditor(false); editBtn.focus(); } });
-  function onEdit() {
-    greeting = { m: msgIn.value.split('\n').slice(0, 3).join('\n'), f: fromIn.value };
-    renderMessage();
-    store.set(greeting);
-  }
-  msgIn.addEventListener('input', onEdit);
-  fromIn.addEventListener('input', onEdit);
-  $('copyBtn').addEventListener('click', async () => {
-    const qs = new URLSearchParams({ m: greeting.m, f: greeting.f }).toString();
-    const url = location.href.split('#')[0] + '#' + qs;
-    try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied. Anyone opening it sees your message.'; }
-    catch (e) { note.textContent = url; }
-  });
-
-  /* =========================================================
-     Falling snow (2D canvas over the stage)
-     ========================================================= */
-  const cvs = $('snow'), ctx = cvs.getContext('2d');
-  let flakes = [], snowOn = !reduced, lastT = 0, dpr = 1;
-  const snowBtn = $('snowBtn');
-  snowBtn.setAttribute('aria-pressed', String(snowOn));
-  snowBtn.addEventListener('click', () => { snowOn = !snowOn; snowBtn.setAttribute('aria-pressed', String(snowOn)); if (!snowOn) ctx.clearRect(0, 0, cvs.width, cvs.height); });
-  function sizeSnow() {
-    dpr = Math.min(2, devicePixelRatio || 1);
-    cvs.width = innerWidth * dpr; cvs.height = innerHeight * dpr;
-    const n = Math.round(Math.min(220, innerWidth * innerHeight / 7000));
-    const r = Math.random;
-    flakes = Array.from({ length: n }, () => {
-      const z = r();
-      return { x: r() * innerWidth, y: r() * innerHeight, z, r: .6 + z * 2.6, vy: 12 + z * 34, sway: 8 + r() * 22, ph: r() * 6.28, sp: .4 + r() * .9 };
-    });
-  }
-  function drawSnow(now) {
-    const dt = Math.min(.05, (now - (lastT || now)) / 1000); lastT = now;
-    if (!snowOn) return;
-    const w = innerWidth, h = innerHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const wind = S.yaw * .6;
-    for (const fl of flakes) {
-      fl.y += fl.vy * dt;
-      fl.ph += fl.sp * dt;
-      fl.x += (Math.sin(fl.ph) * fl.sway * .9 + wind * (fl.z + .3) * 6) * dt;
-      if (fl.y > h + 6) { fl.y = -6; fl.x = Math.random() * w; }
-      if (fl.x < -10) fl.x = w + 10; else if (fl.x > w + 10) fl.x = -10;
-      const a = .35 + fl.z * .55;
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(255,252,246,${a.toFixed(2)})`;
-      ctx.shadowColor = 'rgba(255,240,210,.6)';
-      ctx.shadowBlur = fl.r * 2;
-      ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.shadowBlur = 0;
-  }
-
-  addEventListener('resize', layout);
-  layout();
-  render();
-  requestAnimationFrame(frame);
-
-  // A gentle invitation: auto-open once after a short pause unless the visitor acts first.
-  const auto = setTimeout(() => { if (S.p === 0 && !S.anim && !S.drag) openCard(); }, 2200);
-  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => clearTimeout(auto), { once: true }));
-
-  // Expose a tiny hook for testing.
-  window.__card = { set: v => { S.anim = null; S.p = clamp(v); render(); }, state: S };
+    document.documentElement.style.setProperty('--grain', 'url(' + c.toDataURL('image/png') + ')');
+  } catch (e) { /* grain is decorative */ }
 })();
+
+/* ===================== 4. Sheet artwork → CSS mask + detail layer ===================== */
+/* A sheet spec: { w, h, outline, holes[], cuts[{d, sw, fill}], bridges[], scores[], emboss[], ao, rim, color }.
+   Holes are evenodd sub-paths; "cuts" are stencil kerfs drawn as strokes; bridges restore paper across kerfs. */
+const EDGE = 'rgba(112,94,70,0.42)';
+function sheetSVG(s, mirror, forShadow) {
+  const w = s.w, h = s.h, all = s.outline + ' ' + (s.holes || []).join(' ');
+  const cuts = (s.cuts || []).map(c => '<path d="' + c.d + '" fill="' + (c.fill ? '#000' : 'none') + '" stroke="#000" stroke-width="' + (c.sw || 0) + '" stroke-linejoin="round" stroke-linecap="round"/>').join('');
+  const brid = (s.bridges || []).map(b => '<path d="' + b + '" fill="#fff"/>').join('') +
+    (s.late || []).map(c => '<path d="' + c.d + '" fill="none" stroke="#000" stroke-width="' + c.sw + '"/>').join('');
+  const g0 = mirror ? '<g transform="translate(' + w + ' 0) scale(-1 1)">' : '<g>';
+  let defs = '', body;
+  if (cuts || brid) defs += '<mask id="k" maskUnits="userSpaceOnUse" x="-20" y="-20" width="' + (w + 40) + '" height="' + (h + 40) + '"><rect x="-20" y="-20" width="' + (w + 40) + '" height="' + (h + 40) + '" fill="#fff"/>' + cuts + brid + '</mask>';
+  if (forShadow) {
+    defs += '<filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + forShadow + '"/></filter>' +
+      '<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".45"/><stop offset="1" stop-opacity="1"/></linearGradient>';
+    body = '<g filter="url(#b)">' + (s.parts ? '<g fill="url(#sg)"' + (cuts || brid ? ' mask="url(#k)"' : '') + '>' + s.parts.map(d => '<path d="' + d + '"/>').join('') + '</g>'
+      : '<path fill="url(#sg)" fill-rule="evenodd" d="' + all + '"' + (cuts || brid ? ' mask="url(#k)"' : '') + '/>') + '</g>';
+    return { defs, body: g0 + body + '</g>' };
+  }
+  body = s.parts ? '<g fill="#000"' + (cuts || brid ? ' mask="url(#k)"' : '') + '>' + s.parts.map(d => '<path d="' + d + '"/>').join('') + '</g>'
+    : '<path fill="#000" fill-rule="evenodd" d="' + all + '"' + (cuts || brid ? ' mask="url(#k)"' : '') + '/>';
+  return { defs, body: g0 + body + '</g>' };
+}
+
+function detailSVG(s, mirror) {
+  const w = s.w, h = s.h, all = s.outline + ' ' + (s.holes || []).join(' ');
+  const col = s.color || '#f5f2eb';
+  let o = '<defs><linearGradient id="ao" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#5b4a36" stop-opacity=".20"/><stop offset="1" stop-color="#5b4a36" stop-opacity="0"/></linearGradient></defs>';
+  o += mirror ? '<g transform="translate(' + w + ' 0) scale(-1 1)">' : '<g>';
+  if (s.ao) o += '<rect x="0" y="' + (h - s.ao) + '" width="' + w + '" height="' + s.ao + '" fill="url(#ao)"/>';
+  if (s.tint) o += s.tint;
+  if (!s.parts) o += '<path d="' + all + '" fill="none" stroke="' + EDGE + '" stroke-width="' + (s.rim || 2.2) + '"/>';
+  else o += '<filter id="ur" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="erode" radius="1.1" result="e"/>' +
+    '<feComposite in="SourceAlpha" in2="e" operator="out" result="r"/><feFlood flood-color="#705e46" flood-opacity=".55"/><feComposite in2="r" operator="in"/></filter>' +
+    '<g filter="url(#ur)">' + s.parts.map(d => '<path d="' + d + '"/>').join('') + '</g>';
+  for (const c of (s.cuts || [])) o += '<path d="' + c.d + '" fill="none" stroke="' + EDGE + '" stroke-width="' + ((c.sw || 0) + 1.8) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+  for (const b of (s.bridges || [])) o += '<path d="' + b + '" fill="' + col + '"/>';
+  for (const c of (s.late || [])) o += '<path d="' + c.d + '" fill="none" stroke="' + EDGE + '" stroke-width="' + (c.sw + 1.6) + '"/>';
+  for (const sc of (s.scores || [])) {
+    o += '<path d="' + sc + '" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1" transform="translate(.6 .6)"/>' +
+         '<path d="' + sc + '" fill="none" stroke="rgba(110,92,66,.34)" stroke-width=".9"/>';
+  }
+  for (const e of (s.emboss || [])) o += e;
+  return svgURL(w, h, o + '</g>');
+}
+
+/* A two-sided sheet: face A (normal +n) and face B (normal -n, mirrored artwork), plus an optional cast shadow. */
+function mkSheet(s, opts) {
+  opts = opts || {};
+  const make = (mirror) => {
+    const L = mkLeaf('paper', s.w, s.h);
+    const m = sheetSVG(s, mirror);
+    const url = svgURL(s.w, s.h, (m.defs ? '<defs>' + m.defs + '</defs>' : '') + m.body);
+    L.el.style.webkitMaskImage = url; L.el.style.maskImage = url;
+    L.el.style.backgroundColor = s.color || '#f5f2eb';
+    L.el.style.backgroundImage = detailSVG(mirror ? (s.back || s) : s, mirror) + ', var(--grain)';
+    L.el.style.backgroundSize = '100% 100%, 160px 160px';
+    const sh = document.createElement('i'); sh.className = 'sh'; L.el.appendChild(sh); L.sh = sh;
+    return L;
+  };
+  const S = { spec: s, A: make(false), B: opts.oneSided ? null : make(true), shadow: null };
+  if (opts.shadow) {
+    const M = 14, sm = sheetSVG(s, false, opts.blur || 3.5);
+    const L = mkLeaf('shadow two', s.w + 2 * M, s.h + 2 * M);
+    const url = svgURL(s.w + 2 * M, s.h + 2 * M, '<defs>' + sm.defs + '</defs><g transform="translate(' + M + ' ' + M + ')">' + sm.body + '</g>');
+    L.el.style.webkitMaskImage = url; L.el.style.maskImage = url;
+    L.M = M; S.shadow = L;
+    world.insertBefore(L.el, world.firstChild);   // shadows render under the sheets
+  }
+  return S;
+}
+
+/* Position a sheet given its frame (o = top-left corner of face A artwork, u = +x, v = +y; unit vectors). */
+function placeSheet(S, o, u, v, extraShade) {
+  const n = norm(cross(u, v));
+  place(S.A, madd(o, n, THICK / 2), u, v);
+  shadeFace(S.A, n, extraShade);
+  if (S.B) {
+    place(S.B, madd(madd(o, n, -THICK / 2), u, S.spec.w), mul(u, -1), v);
+    shadeFace(S.B, mul(n, -1), extraShade);
+  }
+  S.o = o; S.u = u; S.v = v; S.n = n;
+}
+
+/* Project a sheet's silhouette onto the plane (q, m) along the light. */
+function castShadow(S, q, m, strength, lift) {
+  if (!S.shadow) return;
+  const L = S.shadow, lm = dot(LIGHT, m);
+  if (lm < 0.05) { setOp(L, 0); return; }
+  const P = p => madd(p, LIGHT, -dot(sub(p, q), m) / lm);
+  const D = d => madd(d, LIGHT, -dot(d, m) / lm);
+  const o = madd(madd(S.o, S.u, -L.M), S.v, -L.M);
+  const flat = Math.abs(dot(S.n, m));
+  place(L, madd(P(o), m, lift || 0.3), D(S.u), D(S.v));
+  setOp(L, strength * clamp((1 - flat) * 1.6, 0, 1));
+}
+
+/* ===================== 5. Path helpers and pierced motifs ===================== */
+const f1 = n => Math.round(n * 10) / 10;
+const pt = p => f1(p[0]) + ' ' + f1(p[1]);
+const poly = ps => 'M' + ps.map(pt).join('L') + 'Z';
+/* Path from points and {c, p} quadratic items (rounded leaflet lobes). */
+const pathOf = items => items.map((it, i) => Array.isArray(it) ? (i ? 'L' : 'M') + pt(it) : 'Q' + pt(it.c) + ' ' + pt(it.p)).join('') + 'Z';
+const circ = (cx, cy, r) => 'M' + f1(cx - r) + ' ' + f1(cy) + 'a' + f1(r) + ' ' + f1(r) + ' 0 1 0 ' + f1(2 * r) + ' 0a' + f1(r) + ' ' + f1(r) + ' 0 1 0 ' + f1(-2 * r) + ' 0Z';
+const rect = (x0, y0, x1, y1) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+/* Transform an absolute path template (pairs only: M L C Q Z) by scale s, offset (cx, cy), optional mirror. */
+function tf(d, cx, cy, s, mx) {
+  let i = 0;
+  return d.replace(/-?\d*\.?\d+/g, m => { const v = parseFloat(m); return f1((i++ % 2 === 0) ? cx + v * s * (mx ? -1 : 1) : cy + v * s); });
+}
+/* Lens-shaped cut between p0 and p1 (a fern leaflet). */
+function lens(p0, p1, hw) {
+  const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1;
+  const nx = -dy / l * hw * 2, ny = dx / l * hw * 2;
+  return 'M' + pt(p0) + 'Q' + pt([mx + nx, my + ny]) + ' ' + pt(p1) + 'Q' + pt([mx - nx, my - ny]) + ' ' + pt(p0) + 'Z';
+}
+function starPts(cx, cy, R, r, n, a0) {
+  const ps = [];
+  for (let k = 0; k < 2 * n; k++) { const a = a0 + k * Math.PI / n, q = k % 2 ? r : R; ps.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
+  return ps;
+}
+const ARCH = 'M-.62 1 L-.62 -.3 C-.62 -.75 -.35 -1 0 -1 C.35 -1 .62 -.75 .62 -.3 L.62 1 Z';
+const MOTIF = {
+  bell: s => ({ win: 'c', keep: ['M-.55 .42 C-.52 .05 -.46 -.5 0 -.55 C.46 -.5 .52 .05 .55 .42 L.68 .56 L-.68 .56 Z',
+    'M-.05 -.5 L.05 -.5 L.05 -1.05 L-.05 -1.05 Z', 'M-.05 .5 L.05 .5 L.05 1.05 L-.05 1.05 Z'], dots: [[0, .72, .14]] }),
+  dove: s => ({ win: 'c', keep: ['M-.85 .1 C-.6 -.05 -.35 .02 -.15 .12 C-.05 -.35 .2 -.7 .55 -.75 C.35 -.45 .3 -.15 .32 .05 C.5 .02 .7 -.08 .9 -.02 C.75 .15 .55 .32 .3 .38 C.05 .45 -.25 .4 -.45 .3 L-.75 .45 L-.62 .22 Z',
+    'M.48 -.7 L.6 -.8 L.75 -.68 L.62 -.6 Z', 'M-.8 .06 L-1.05 .02 L-1.05 .16 L-.8 .16 Z', 'M.82 -.06 L1.05 -.1 L1.05 .04 L.82 .04 Z'] }),
+  candle: s => ({ win: 'a', keep: ['M-.2 -.12 L.2 -.12 L.2 1.08 L-.2 1.08 Z', 'M0 -.78 C.15 -.56 .17 -.4 0 -.27 C-.17 -.4 -.15 -.56 0 -.78 Z',
+    'M-.035 -.3 L.035 -.3 L.035 -.1 L-.035 -.1 Z', 'M-.62 .62 L-.2 .62 L-.2 .7 L-.62 .7 Z', 'M.2 .62 L.62 .62 L.62 .7 L.2 .7 Z'] }),
+  bauble: s => ({ win: 'c', keep: ['M-.15 -.56 L.15 -.56 L.15 -.4 L-.15 -.4 Z', 'M-.04 -.56 L.04 -.56 L.04 -1.05 L-.04 -1.05 Z', 'M-.04 .6 L.04 .6 L.04 1.05 L-.04 1.05 Z'],
+    dots: [[0, .1, .55]], ring: [0, .1, .3] }),
+  star: s => ({ win: 'c', keep: [poly(starPts(0, .04, 1.12, .42, 5, -Math.PI / 2))] })
+};
+/* Returns { cut, keep[] } in sheet coordinates: a window cut with the motif left standing as bridged paper. */
+function motif(kind, cx, cy, s, mx) {
+  const m = MOTIF[kind](s);
+  const cut = m.win === 'a' ? tf(ARCH, cx, cy, s, false) : circ(cx, cy, s);
+  const keep = m.keep.map(d => tf(d, cx, cy, s, mx));
+  (m.dots || []).forEach(dd => keep.push(circ(cx + dd[0] * s, cy + dd[1] * s, dd[2] * s)));
+  const extra = [];
+  if (m.ring) extra.push({ d: circ(cx + m.ring[0] * s, cy + m.ring[1] * s, m.ring[2] * s), sw: Math.max(1.6, s * 0.1) });
+  return { cut, keep, extra };
+}
+function addMotif(spec, kind, cx, cy, s, mx) {
+  const m = motif(kind, cx, cy, s, mx);
+  spec.cuts.push({ d: m.cut, fill: true });
+  spec.bridges.push(...m.keep);
+  m.extra.forEach(e => spec.after.push(e));
+}
+
+/* ===================== 6. Fern boughs ===================== */
+const qpt = (a, c, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; };
+function qtan(a, c, b, t) {
+  const u = 1 - t, x = 2 * u * (c[0] - a[0]) + 2 * t * (b[0] - c[0]), y = 2 * u * (c[1] - a[1]) + 2 * t * (b[1] - c[1]), l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
+/* Fern edge along the curve a→c→b: rounded leaflet lobes on `side`, leaning forward along the bough. */
+function frondQ(a, c, b, n, amp, side) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const tm = (k + 0.55) / n, pm = qpt(a, c, b, tm), tg = qtan(a, c, b, tm);
+    const nx = -tg[1] * side, ny = tg[0] * side, w = amp * (0.82 + 0.18 * Math.sin(k * 2.1 + 0.5));
+    let q = k < n - 1 ? qpt(a, c, b, (k + 1) / n) : b;
+    if (k < n - 1) q = [q[0] - nx * w * 0.3, q[1] - ny * w * 0.3];
+    out.push({ c: [pm[0] + nx * w * 2.1 + tg[0] * w * 0.9, pm[1] + ny * w * 2.1 + tg[1] * w * 0.9], p: q });
+  }
+  return out;
+}
+/* Forked (branching) tip at p, pointing along direction d. */
+const fork = (p, dx, dy, k) => [[p[0] + dx * 5 * k - dy * 3 * k, p[1] + dy * 5 * k + dx * 3 * k], [p[0] + dx * 1.5 * k, p[1] + dy * 1.5 * k], [p[0] + dx * 5 * k + dy * 3 * k, p[1] + dy * 5 * k - dx * 3 * k], [p[0] - dy * 0.5, p[1] + dx * 0.5]];
+/* Sharp serrations along a straight edge, for the small pines. */
+function frond(a, b, n, amp, side) {
+  const out = [a], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = -dy / l * side, ny = dx / l * side;
+  for (let k = 0; k < n; k++) {
+    const t0 = (k + 0.62) / n, t1 = (k + 1) / n;
+    out.push([a[0] + dx * t0 + nx * amp, a[1] + dy * t0 + ny * amp]);
+    if (k < n - 1) out.push([a[0] + dx * t1 - nx * amp * 0.12, a[1] + dy * t1 - ny * amp * 0.12]);
+  }
+  out.push(b);
+  return out;
+}
+/* Pinnate leaflet cuts along a curved rachis a→c→b, with its scored ridge. */
+function fernCuts(spec, a, c, b, n, L0, hw) {
+  let d = 'M' + pt(a);
+  for (let k = 1; k <= 12; k++) d += 'L' + pt(qpt(a, c, b, k / 12));
+  spec.scores.push(d);
+  for (let k = 0; k < n; k++) {
+    const t = 0.14 + 0.74 * k / Math.max(1, n - 1), p = qpt(a, c, b, t), tg = qtan(a, c, b, t), Lk = L0 * (1 - 0.5 * t);
+    for (const sd of [1, -1]) {
+      const ax = tg[0] * 0.6 - tg[1] * 0.8 * sd, ay = tg[1] * 0.6 + tg[0] * 0.8 * sd;
+      spec.holes.push(lens([p[0] + ax * 3, p[1] + ay * 3], [p[0] + ax * (3 + Lk), p[1] + ay * (3 + Lk)], hw * (1 - 0.35 * t)));
+    }
+  }
+}
+const newSpec = (w, h, color) => ({ w, h, outline: '', holes: [], cuts: [], bridges: [], scores: [], emboss: [], after: [], color });
+function finishSpec(s) { s.late = s.after; delete s.after; return s; }
+
+/* Core half-wing: x runs out from the trunk crease (x = 0), y down from the crown. Five drooping tiers. */
+const CORE = {
+  H: 412, trunkW: 13, trunkH: 40,
+  tiers: [{ yb: 100, W: 50 }, { yb: 172, W: 84 }, { yb: 246, W: 118 }, { yb: 316, W: 150 }, { yb: 372, W: 182 }]
+};
+function wingSpec(motifs, seed, color) {
+  const T = CORE.tiers, s = newSpec(198, CORE.H, color), pts = [[0, 0]];
+  let start = [0, 0];
+  T.forEach((t, i) => {
+    const tip = [t.W, t.yb];
+    const c = [lerp(start[0], t.W, 0.64), lerp(start[1], t.yb, 0.2)];          // convex upper edge
+    pts.push(...frondQ(start, c, tip, 5 + i, 3 + i * 0.45, -1), ...fork(tip, 0.94, 0.34, 1 + i * 0.12));
+    const nxt = i < T.length - 1 ? [t.W * 0.4, t.yb - 24] : [CORE.trunkW, CORE.H - CORE.trunkH];
+    const cu = [lerp(nxt[0], t.W, 0.72), t.yb - 1];                             // drooping underside
+    pts.push(...frondQ(tip, cu, nxt, 3 + (i >> 1), 2.6, -1));
+    if (i > 0) {
+      const a = [7, lerp(start[1], t.yb, 0.5)], b = [t.W - 13, t.yb - 6], cc = [lerp(a[0], b[0], 0.5), lerp(a[1], b[1], 0.5) - 8 - i];
+      fernCuts(s, a, cc, b, 3 + i, 6.5 + i * 1.5, 1.7 + i * 0.25);
+      addMotif(s, motifs[(i - 1) % motifs.length], 16 + i * 4.2, lerp(start[1], t.yb, 0.32) + 2, 7 + i * 1.5, false);
+    } else addMotif(s, 'star', 12, 50, 6.5, false);
+    start = nxt;
+  });
+  pts.push([CORE.trunkW, CORE.H], [0, CORE.H]);
+  s.outline = pathOf(pts);
+  s.holes.push(lens([30, 300], [70, 282], 6.5), lens([26, 226], [52, 210], 4.5), lens([84, 336], [118, 330], 5));
+  s.scores.push('M3 ' + (CORE.H - 6) + 'L3 6');
+  return finishSpec(s);
+}
+
+/* A row of drooping fern boughs for the outer panels; hinge along the bottom edge, inner end at x = 0. */
+function boughSpec(w, hIn, hOut, n, motifs, color) {
+  const H = Math.max(hIn, hOut) + 8, s = newSpec(w, H, color);
+  const hAt = x => lerp(hIn, hOut, clamp(x / w, 0, 1)), span = w / n;
+  const pts = [[0, H]];
+  let start = [0, H - hIn];
+  pts.push(start);
+  for (let k = 0; k < n; k++) {
+    const tx = (k + 1) * span, tip = [tx, H - hAt(tx) * 0.5];
+    const crest = [lerp(start[0], tx, 0.4), H - hAt(start[0] + span * 0.4) * 1.12];
+    pts.push(...frondQ(start, crest, tip, 6, 3.2, -1));
+    const nxt = k < n - 1 ? [tx - span * 0.44, H - hAt(tx) * 0.78] : null;
+    if (nxt) pts.push(...fork(tip, 0.9, 0.42, 0.9), ...frondQ([tip[0] - 0.5, tip[1] + 1], [lerp(nxt[0], tx, 0.7), tip[1] - 2], nxt, 3, 2.4, -1));
+    const a = [start[0] + 6, start[1] + 16], b = [tx - 12, tip[1] - 3], cc = [lerp(a[0], b[0], 0.45), Math.min(a[1], b[1]) - 10];
+    fernCuts(s, a, cc, b, 4, 7, 1.8);
+    const mx = start[0] + span * 0.42, my = H - hAt(mx) * 0.34;
+    addMotif(s, motifs[k % motifs.length], mx, my, Math.min(12.5, span * 0.2, hAt(mx) * 0.17), false);
+    if (nxt) start = nxt;
+  }
+  pts.push([w, H]);
+  s.outline = pathOf(pts);
+  s.scores.push('M2 ' + (H - 2.5) + 'L' + (w - 2) + ' ' + (H - 2.5));
+  s.ao = 28;
+  return finishSpec(s);
+}
+
+/* ===================== 7. Cover: sixfold rosette laminate ===================== */
+const PAGE_W = 500, PAGE_H = 700;
+const ROSE = { cx: 250, cy: 286 };
+function diamond(c, a, L, w) {
+  const ca = Math.cos(a), sa = Math.sin(a);
+  return poly([[c[0] + ca * L, c[1] + sa * L], [c[0] - sa * w, c[1] + ca * w], [c[0] - ca * L, c[1] - sa * L], [c[0] + sa * w, c[1] - ca * w]]);
+}
+/* Rosette cut list. k shrinks each aperture about its own centre, (dx, dy) offsets it; sel(kind) picks cuts. */
+function rosette(list, k, dx, dy, sel) {
+  const cx = ROSE.cx + dx, cy = ROSE.cy + dy;
+  const P = (r, a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  const put = (kind, d) => { if (sel(kind)) list.push(d); };
+  put('core', poly(starPts(cx, cy, 30 * k, 13 * k, 6, -Math.PI / 2)));
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 3, b = a + Math.PI / 6;
+    put('inner', diamond(P(50, b), b, 13 * k, 5.5 * k));
+    for (let j = 0; j < 6; j++) {                          // fern arm: leaflet pairs angled out along the arm
+      const r = 64 + j * 19, L = (25 - j * 2.4) * k, hw = (3.5 - j * 0.28) * k;
+      for (const sd of [1, -1]) {
+        const base = P(r, a), ang = a + sd * 0.95;
+        const q0 = [base[0] + Math.cos(ang) * 5, base[1] + Math.sin(ang) * 5];
+        put(j < 2 ? 'leafIn' : 'leaf', lens(q0, [q0[0] + Math.cos(ang) * L, q0[1] + Math.sin(ang) * L], hw));
+      }
+    }
+    const tp = P(186, a);
+    put('tip', poly(starPts(tp[0], tp[1], 11 * k, 4.2 * k, 6, a)));
+    put('tipd', diamond(P(161, a), a, 7 * k, 3.2 * k));
+    put('dia', diamond(P(110, b), b, 25 * k, 11 * k));      // diamond apertures between the arms
+    const sp = P(155, b);
+    put('star', poly(starPts(sp[0], sp[1], 9.5 * k, 3.2 * k, 4, b)));
+    const dp = P(178, b);
+    put('dot', circ(dp[0], dp[1], 3.1 * k));
+  }
+  for (let i = 0; i < 48; i++) { const q = P(207, i * Math.PI / 24); put('ring', circ(q[0], q[1], (i % 2 ? 1.8 : 2.7) * k)); }
+}
+function coverBorder(s) {
+  const W = PAGE_W, H = PAGE_H, m = 19, m2 = 31;
+  s.cuts.push({ d: rect(m, m, W - m, H - m), sw: 1.4 });
+  for (let x = m + 46; x < W - m - 20; x += 68) s.bridges.push(rect(x, m - 3, x + 4, m + 3), rect(x, H - m - 3, x + 4, H - m + 3));
+  for (let y = m + 46; y < H - m - 20; y += 68) s.bridges.push(rect(m - 3, y, m + 3, y + 4), rect(W - m - 3, y, W - m + 3, y + 4));
+  for (let x = m2; x <= W - m2 + 0.1; x += 13.85) s.holes.push(diamond([x, m2], 0, 3.1, 1.5), diamond([x, H - m2], 0, 3.1, 1.5));
+  for (let y = m2 + 13.6; y <= H - m2 - 13; y += 13.6) s.holes.push(diamond([m2, y], Math.PI / 2, 3.1, 1.5), diamond([W - m2, y], Math.PI / 2, 3.1, 1.5));
+  for (const [x, y] of [[m2 + 17, m2 + 17], [W - m2 - 17, m2 + 17], [m2 + 17, H - m2 - 17], [W - m2 - 17, H - m2 - 17]]) s.holes.push(poly(starPts(x, y, 8, 2.8, 4, 0)));
+}
+const SERIF = 'font-family="Didot, &quot;Bodoni 72&quot;, &quot;Iowan Old Style&quot;, Georgia, &quot;Times New Roman&quot;, serif"';
+function embossText(x, y, size, txt) {
+  const f = SERIF + ' font-style="italic" font-size="' + size + '" text-anchor="middle" letter-spacing="1.2"';
+  return '<text x="' + (x - 1) + '" y="' + (y - 1) + '" ' + f + ' fill="#fff" fill-opacity=".95">' + txt + '</text>' +
+    '<text x="' + (x + 1.1) + '" y="' + (y + 1.2) + '" ' + f + ' fill="#6a5841" fill-opacity=".34">' + txt + '</text>' +
+    '<text x="' + x + '" y="' + y + '" ' + f + ' fill="#faf8f3">' + txt + '</text>';
+}
+const RS = 440, RO = [ROSE.cx - RS / 2, ROSE.cy - RS / 2];   // recessed sheet and backing: sized to the rosette only
+function coverSpecs() {
+  const outer = newSpec(PAGE_W, PAGE_H, '#fdfcfb');
+  outer.outline = rect(0, 0, PAGE_W, PAGE_H);
+  rosette(outer.holes, 1, 0, 0, () => true);
+  coverBorder(outer);
+  outer.emboss.push(embossText(250, 566, 44, 'Merry Christmas'),
+    '<path d="M190 592 L240 592 M260 592 L310 592" stroke="#fff" stroke-width="1.4" transform="translate(-.6 -.6)"/><path d="M190 592 L240 592 M260 592 L310 592" stroke="#6a5841" stroke-opacity=".3" stroke-width="1.2" transform="translate(.6 .7)"/>',
+    '<path d="' + diamond([250, 592], 0, 6, 3) + '" fill="#fff" transform="translate(-.6 -.6)"/><path d="' + diamond([250, 592], 0, 6, 3) + '" fill="#6a5841" fill-opacity=".3" transform="translate(.6 .6)"/>');
+  outer.scores.push('M7 4 L7 696');
+  outer.rim = 1.6;
+  // Recessed second sheet: slightly smaller, offset cuts; only some apertures pass through to the backing.
+  const sec = newSpec(RS, RS, '#f5f2eb');
+  sec.outline = rect(0, 0, RS, RS);
+  const thru = { core: 1, inner: 1, tip: 1 };
+  rosette(sec.holes, 0.74, -RO[0] + 1.6, -RO[1] + 2.2, kd => thru[kd]);
+  const shadowHoles = [];
+  rosette(shadowHoles, 1, -RO[0] + 2.6, -RO[1] + 3.4, () => true);   // light falling through the front cuts
+  sec.tint = '<defs><mask id="ls" maskUnits="userSpaceOnUse" x="0" y="0" width="' + RS + '" height="' + RS + '"><rect width="' + RS + '" height="' + RS + '" fill="#fff"/><path d="' + shadowHoles.join('') + '" fill="#000"/></mask></defs>' +
+    '<rect width="' + RS + '" height="' + RS + '" fill="#4a3a2a" fill-opacity=".30" mask="url(#ls)"/>';
+  sec.rim = 1.4;
+  return { outer, sec };
+}
+function buildCover() {
+  const { outer, sec } = coverSpecs();
+  const C = { outer: mkSheet(outer, { oneSided: true }), sec: mkSheet(sec, { oneSided: true }) };
+  const bk = mkLeaf('', RS, RS);
+  bk.el.style.background = 'radial-gradient(circle at 50% 50%, #ffe7a8 0%, #f1b54c 16%, #d8762c 30%, #b4282c 48%, #7c1220 72%, #4a0a14 100%)';
+  bk.el.style.borderRadius = '50%';
+  C.back = bk;
+  const ib = mkLeaf('', PAGE_W, PAGE_H);
+  ib.el.style.background = '#efeadf';
+  C.innerBack = ib;
+  C.edges = [0, 1, 2, 3].map(() => { const e = mkLeaf('two', 10, 10); e.el.style.background = '#e4ddcd'; return e; });
+  return C;
+}
+
+/* ===================== 8. Village, star and rabbit artwork ===================== */
+/* Union sheets (parts[]) let silhouettes overlap the snowbank they stand on. */
+function archPath(cx, by, w, h) {
+  const r = w / 2;
+  return 'M' + f1(cx - r) + ' ' + f1(by) + 'L' + f1(cx - r) + ' ' + f1(by - h + r) + 'Q' + f1(cx - r) + ' ' + f1(by - h) + ' ' + f1(cx) + ' ' + f1(by - h) +
+    'Q' + f1(cx + r) + ' ' + f1(by - h) + ' ' + f1(cx + r) + ' ' + f1(by - h + r) + 'L' + f1(cx + r) + ' ' + f1(by) + 'Z';
+}
+function roseWindow(s, cx, cy, r) {
+  s.holes.push(circ(cx, cy, r * 0.26));
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, c = Math.cos(a), d = Math.sin(a);
+    s.holes.push(lens([cx + c * r * 0.42, cy + d * r * 0.42], [cx + c * r, cy + d * r], r * 0.17));
+  }
+  s.scores.push(circ(cx, cy, r + 3));
+}
+function chapelSpec() {
+  const s = newSpec(104, 134, '#f5f2eb');
+  s.outline = poly([[8, 134], [8, 78], [42, 50], [43, 27], [52, 0], [61, 27], [62, 50], [96, 78], [96, 134]]);
+  roseWindow(s, 52, 84, 13);
+  s.holes.push(archPath(52, 134, 17, 27), archPath(24, 116, 9, 20), archPath(80, 116, 9, 20), archPath(52, 43, 7, 10));
+  s.scores.push('M8 78 L52 42 L96 78', 'M43 27 L61 27');
+  s.ao = 22; s.glow = [[52, 84, 15], [52, 122, 13], [24, 108, 8], [80, 108, 8]];
+  return s;
+}
+function cottageSpec(w, mx) {
+  const h = 56, s = newSpec(w, h, '#f5f2eb');
+  s.outline = rect(0, 0, w, h);
+  const win = (x, y) => { for (const [a, b] of [[0, 0], [7, 0], [0, 8], [7, 8]]) s.holes.push(rect(x + a, y + b, x + a + 5.6, y + b + 6.6)); };
+  const d = mx ? w - 26 : 26;
+  win(mx ? 10 : w - 26, 16); win(w / 2 - 6.5, 16);
+  s.holes.push(archPath(d, h, 13, 26));
+  s.scores.push('M0 3 L' + w + ' 3');
+  s.ao = 18; s.glow = [[mx ? 16 : w - 20, 24, 12], [w / 2, 24, 12], [d, h - 12, 11]];
+  return s;
+}
+const ROOF_D = 30;
+function shingles(s, w, y0, y1) {
+  for (let r = y0; r < y1; r += 7.5) {
+    let d = 'M2 ' + f1(r), o = (r / 7.5) % 2 ? 4 : 0;
+    for (let x = 2 - o; x < w - 6; x += 8) d += 'Q' + f1(x + 4) + ' ' + f1(r + 4.5) + ' ' + f1(x + 8) + ' ' + f1(r);
+    s.scores.push(d);
+  }
+}
+function roofBackSpec(w) {
+  const s = newSpec(w + 12, ROOF_D, '#f5f2eb'), pts = [[0, 0], [w + 12, 0]];
+  for (let i = 8; i >= 1; i--) { const x = (w + 12) * i / 8; pts.push([x, ROOF_D], [x - (w + 12) / 16, ROOF_D - 5]); }
+  pts.push([0, ROOF_D]);
+  s.outline = poly(pts);
+  shingles(s, w + 12, 6, ROOF_D - 8);
+  return s;
+}
+function roofSpec(w, mx) {
+  const W = w + 12, dep = ROOF_D, s = newSpec(W, dep + 15, '#fdfcfb'), it = [[0, 0]], n = 9;
+  for (let i = 1; i <= n; i++) it.push({ c: [W * (i - 0.5) / n, 7], p: [W * i / n, 0] });   // snow-scalloped eave
+  const cx = mx ? 18 : W - 18;
+  it.push([W, dep], [cx + 6, dep], [cx + 6, dep + 14], [cx - 6, dep + 14], [cx - 6, dep], [0, dep]);
+  s.outline = pathOf(it);
+  shingles(s, W, 11, dep - 3);
+  s.scores.push('M0 ' + dep + 'L' + W + ' ' + dep);
+  return s;
+}
+function pineSpec(w, h) {
+  const s = newSpec(w, h, '#fdfcfb'), c = w / 2, n = 3, tw = Math.max(3, w * 0.08), th = h * 0.12, tiers = [];
+  for (let i = n - 1; i >= 0; i--) tiers.push({ yb: h - th - (n - 1 - i) * (h - th) * 0.27, half: w / 2 * (0.5 + 0.5 * (i + 1) / n) });
+  const left = [[c - tw, h], [c - tw, h - th]];
+  tiers.forEach((t, k) => {
+    left.push([c - t.half * 0.35, t.yb], [c - t.half, t.yb]);
+    const top = k < tiers.length - 1 ? [c - tiers[k + 1].half * 0.35, tiers[k + 1].yb] : [c, 0];
+    left.push(...frond([c - t.half, t.yb], top, 3, 3, 1).slice(1));
+  });
+  const right = left.map(p => [2 * c - p[0], p[1]]).reverse();
+  s.outline = poly(left.concat(right.slice(1)));
+  s.holes.push(poly(starPts(c, h * 0.3, w * 0.09, w * 0.035, 5, -Math.PI / 2)));
+  if (w > 40) s.holes.push(circ(c - w * 0.16, h * 0.62, 2.2), circ(c + w * 0.16, h * 0.62, 2.2), circ(c, h * 0.5, 1.8));
+  s.ao = 14;
+  return s;
+}
+function sleighSpec(k) {
+  const s = newSpec(232, 98, '#fdfcfb'), parts = [];
+  let bank = 'M0 98 L0 68';
+  for (let i = 0; i < 10; i++) { const x0 = i * 23.2; bank += 'Q' + f1(x0 + 11.6) + ' ' + (56 + (i % 3) * 2) + ' ' + f1(x0 + 23.2) + ' 68'; }
+  bank += 'L232 98Z';
+  parts.push(bank);
+  parts.push(poly([[14, 22], [22, 15], [29, 13], [40, 23], [55, 29], [82, 29], [89, 24], [87, 33], [85, 40], [101, 52], [107, 64], [101, 64], [80, 46], [62, 47], [43, 46], [27, 58], [20, 64], [16, 62], [37, 41], [35, 35], [29, 30], [20, 28], [12, 25]]));
+  const strip = (a, b, w) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = -dy / l * w / 2, ny = dx / l * w / 2; return poly([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]); };
+  parts.push(strip([28, 15], [36, 2], 2.4), strip([31, 10], [25, 2], 2), strip([34, 5], [41, 1], 2), strip([25, 15], [17, 5], 2.2), strip([20, 9], [13, 6], 1.8));
+  parts.push(strip([60, 38], [143, 49], 2.2), strip([66, 44], [143, 57], 2));
+  parts.push(poly([[142, 46], [137, 42], [135, 35], [139, 30], [145, 32], [144, 39], [151, 46], [196, 46], [199, 34], [207, 32], [206, 60], [150, 61], [147, 63], [206, 63], [212, 58], [215, 60], [208, 67], [146, 67], [141, 62]]));
+  s.parts = parts;
+  s.outline = '';
+  s.cuts.push({ d: circ(174, 53, 4), fill: true }, { d: diamond([160, 53], 0, 5, 2.4), fill: true }, { d: diamond([188, 53], 0, 5, 2.4), fill: true });
+  for (let i = 0; i < 9; i++) s.cuts.push({ d: poly(starPts(14 + i * 25, 82 + (i % 2) * 6, 4.2, 1.6, 4, 0)), fill: true });
+  s.cuts.push({ d: circ(70, 36, 2.6), fill: true });
+  s.ao = 18;
+  if (k && k !== 1) {                                   // scale the whole sheet (arcs are rebuilt from circles)
+    s.parts = s.parts.map(d => tf(d, 0, 0, k));
+    s.cuts = s.cuts.map(c => /a/.test(c.d) ? Object.assign({}, c, { d: c.d.replace(/M(-?[\d.]+) (-?[\d.]+)a(-?[\d.]+)/, (m, x, y, r) => 'M' + f1(x * k) + ' ' + f1(y * k) + 'a' + f1(r * k))
+      .replace(/a(-?[\d.]+) (-?[\d.]+) 0 1 0 (-?[\d.]+) 0/g, (m, r1, r2, dx) => 'a' + f1(r1 * k) + ' ' + f1(r2 * k) + ' 0 1 0 ' + f1(dx * k) + ' 0') }) : Object.assign({}, c, { d: tf(c.d, 0, 0, k) }));
+    s.w = Math.round(232 * k); s.h = Math.round(98 * k); s.ao = 14;
+  }
+  return s;
+}
+function bankSpec(w) {
+  const s = newSpec(w, 40, '#f5f2eb');
+  let d = 'M0 40 L0 18';
+  const n = Math.round(w / 26);
+  for (let i = 0; i < n; i++) { const x0 = i * w / n; d += 'Q' + f1(x0 + w / n / 2) + ' ' + (4 + (i % 2) * 4) + ' ' + f1(x0 + w / n) + ' 18'; }
+  s.outline = d + 'L' + w + ' 40Z';
+  for (let i = 0; i < n - 1; i++) s.holes.push(poly(starPts((i + 0.9) * w / n, 27 + (i % 2) * 4, 3.6, 1.4, 4, 0)));
+  s.ao = 14;
+  return s;
+}
+function rabbitSpec() {
+  const s = newSpec(30, 27, '#fdfcfb');
+  s.outline = 'M6 27 C2 27 1 20 5 16 C7 13 11 12 14 13 C15 9 15 4 17 1 C19 0 19 5 18 10 C20 6 22 2 24 2 C25 4 22 9 20 13 ' +
+    'C24 14 26 17 25 20 C24 22 21 22 20 21 C21 24 20 27 17 27 Z';
+  s.holes.push(circ(21.5, 16.5, 0.9));
+  s.ao = 8;
+  return s;
+}
+/* Eight-point star, folded: mountain creases along each ray, valleys between; on a small V-fold stem. */
+function starSpec() {
+  const R = 36, r = 15, c = [40, 40], s = newSpec(80, 104, '#fdfcfb');
+  const ps = starPts(c[0], c[1], R, r, 8, -Math.PI / 2);
+  s.outline = poly(ps) + rect(35, 66, 45, 104);
+  let tint = '';
+  for (let k = 0; k < 16; k++) {
+    const a = ps[k], b = ps[(k + 1) % 16], dark = (k % 2 === 0);
+    tint += '<path d="' + poly([c, a, b]) + '" fill="' + (dark ? '#5a4632' : '#ffffff') + '" fill-opacity="' + (dark ? 0.13 + 0.05 * Math.sin(k) : 0.5) + '"/>';
+  }
+  s.tint = tint;
+  for (let k = 0; k < 16; k++) s.scores.push('M' + pt(c) + 'L' + pt(ps[k]));
+  s.scores.push('M35 70 L40 86 L45 70', 'M40 86 L40 104');   // V-fold stem
+  s.holes.push(circ(c[0], c[1], 2.2));
+  return s;
+}
+
+/* ===================== 9. Mechanism: layout and frames ===================== */
+/* One page angle θ (degrees) drives every pose. The right page is fixed; the cover (left page) turns about
+   the spine. The core is two flat slotted sheets (P = NE+SW halves, Q = NW+SE halves) hinged on a gutter
+   tab: the pair rises about the spine by ε(θ) and scissors open about the trunk by σ(θ). */
+const YT = -40, FOOT = [3.5, YT, 3.6], COVER_LIFT = 7.1, HALF = PAGE_H / 2, LAM = 3.6;   // LAM: cover laminate thickness
+const N = [0, -1, 0], S = [0, 1, 0];
+function pagesAt(th) {
+  const t = th * D2R;
+  const nL = [Math.sin(t), 0, -Math.cos(t)];
+  // The thick cover turns about its inner face, which rides over the folded stack and settles flat at full open.
+  const inner = [0, 0, COVER_LIFT * (1 - sstep(40, 150, th))];
+  return { uL: [Math.cos(t), 0, Math.sin(t)], nL, hinge: madd(inner, nL, -LAM), inner };
+}
+const WINGS = [
+  { id: 'NE', base: N, side: 1, motifs: ['bell', 'dove', 'candle', 'bauble'], color: '#fdfcfb' },
+  { id: 'NW', base: N, side: -1, motifs: ['dove', 'candle', 'bauble', 'bell'], color: '#fdfcfb' },
+  { id: 'SE', base: S, side: 1, motifs: ['bauble', 'bell', 'dove', 'candle'], color: '#fdfcfb' },
+  { id: 'SW', base: S, side: -1, motifs: ['candle', 'bauble', 'bell', 'dove'], color: '#fdfcfb' }
+];
+function wingFrame(w, eps, sig) {
+  const T = [Math.cos(eps), 0, Math.sin(eps)], Sd = [Math.sin(eps), 0, -Math.cos(eps)];
+  const d = add(mul(w.base, Math.cos(sig)), mul(Sd, w.side * Math.sin(sig)));
+  const shift = mul(norm(cross(d, T)), 0.8 * w.side);          // the two core sheets lie on either side of the slot
+  return { o: add(madd(FOOT, T, CORE.H), shift), u: d, v: mul(T, -1), T, Sd };
+}
+const wpt = (F, x, y) => madd(madd(F.o, F.u, x), F.v, y);
+/* Low points of a wing that must clear the pages while it scissors open. */
+const WING_PROBES = CORE.tiers.map(t => [t.W, t.yb]).concat([[CORE.trunkW, CORE.H - CORE.trunkH], [CORE.tiers[4].W * 0.55, CORE.tiers[4].yb], [CORE.tiers[3].W * 0.6, CORE.tiers[3].yb]]);
+function clearance(F, P) {
+  let m = 1e9;
+  for (const q of WING_PROBES) {
+    const p = wpt(F, q[0], q[1]);
+    m = Math.min(m, p[2], dot(sub(p, P.inner), P.nL));
+  }
+  return m;
+}
+function coreAngles(th, P) {
+  const eps = th / 2 * sstep(40, 125, th) * D2R;
+  const want = 45 * D2R * sstep(150, 179, th);       // scissor open only once the first bough rows stand
+  let lo = 0, hi = want;
+  const ok = s => WINGS.every(w => clearance(wingFrame(w, eps, s), P) > 2.2);
+  if (!ok(hi)) { for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; } hi = lo; }
+  return { eps, sig: hi };
+}
+
+/* Upright flaps hinged on a page along a line perpendicular to the spine; φ = 0 lies flat, top towards the viewer. */
+const FLAPS = [
+  { id: 'E1', page: 'R', x0: 62, ys: 22, lift: 1.9, rise: [98, 151], spec: () => boughSpec(130, 196, 150, 3, ['bell', 'dove', 'star'], '#f5f2eb'), under: 1 },
+  { id: 'E2', after: 'E1', page: 'R', x0: 118, ys: 78, lift: 1.4, rise: [106, 158], spec: () => boughSpec(152, 138, 104, 3, ['candle', 'bauble', 'bell'], '#eae4d7'), under: 1 },
+  { id: 'E3', after: 'E2', page: 'R', x0: 178, ys: 134, lift: 0.9, rise: [113, 163], spec: () => { const s = boughSpec(158, 92, 66, 3, ['star', 'dove', 'bauble'], '#f5f2eb'); s.holes.push(archPath(46, s.h + 3, 26, 40)); return s; }, under: 1 },
+  { id: 'W1', page: 'L', x0: 62, ys: 22, lift: 1.9, rise: [98, 151], spec: () => boughSpec(130, 196, 150, 3, ['dove', 'bell', 'star'], '#f5f2eb'), under: 1 },
+  { id: 'W2', after: 'W1', page: 'L', x0: 118, ys: 78, lift: 1.4, rise: [106, 158], spec: () => boughSpec(152, 138, 104, 3, ['bauble', 'candle', 'dove'], '#eae4d7'), under: 1 },
+  { id: 'W3', after: 'W2', page: 'L', x0: 178, ys: 134, lift: 0.9, rise: [113, 163], spec: () => boughSpec(158, 92, 66, 3, ['bell', 'star', 'candle'], '#f5f2eb'), under: 1 },
+  { id: 'rabbit', after: 'E2', page: 'R', x0: 209, ys: 108, lift: 0.7, rise: [160, 178], spec: rabbitSpec, under: 1, fold: -1 },   // hides in the burrow behind E3
+  { id: 'chapel', page: 'L', x0: 40, ys: 212, lift: 1.3, rise: [116, 166], spec: chapelSpec },
+  { id: 'pine1', page: 'R', x0: 28, ys: 210, lift: 1.3, rise: [108, 160], spec: () => pineSpec(48, 80) },
+  { id: 'pine2', page: 'L', x0: 152, ys: 216, lift: 1.3, rise: [118, 164], spec: () => pineSpec(36, 60) },
+  { id: 'pine3', page: 'R', x0: 352, ys: 200, lift: 1.3, rise: [112, 162], spec: () => pineSpec(34, 54) },
+  { id: 'cotA', page: 'R', x0: 86, ys: 262, lift: 0.95, rise: [112, 170], spec: () => cottageSpec(92, false), roof: 92 },
+  { id: 'cotB', page: 'L', x0: 172, ys: 262, lift: 0.95, rise: [124, 172], spec: () => cottageSpec(78, true), roof: 78 },
+  { id: 'pine4', page: 'L', x0: 14, ys: 266, lift: 0.95, rise: [124, 170], spec: () => pineSpec(30, 50) },
+  { id: 'pine5', page: 'R', x0: 196, ys: 258, lift: 0.95, rise: [114, 166], spec: () => pineSpec(30, 46) },
+  { id: 'sleigh', page: 'R', x0: 12, ys: 306, lift: 0.6, rise: [118, 176], spec: () => sleighSpec(0.8) },
+  { id: 'bankL', page: 'L', x0: 20, ys: 320, lift: 0.6, rise: [128, 176], spec: () => bankSpec(282) }
+];
+const FL = {};
+FLAPS.forEach(f => { FL[f.id] = f; });
+function flapFrame(f, phi, P) {
+  if (f.page === 'R') {
+    const up = [0, (f.fold || 1) * Math.cos(phi), Math.sin(phi)], base = [f.x0, YT + f.ys, f.lift];
+    return { o: madd(base, up, f.H), u: X, v: mul(up, -1), up, base };
+  }
+  const up = add(mul(Y, (f.fold || 1) * Math.cos(phi)), mul(P.nL, Math.sin(phi)));
+  const base = madd(add(madd(P.inner, P.uL, f.x0), [0, YT + f.ys, 0]), P.nL, f.lift);
+  return { o: madd(base, up, f.H), u: P.uL, v: mul(up, -1), up, base };
+}
+/* Folded tabs that link the panels: { a: [piece, lx, ly], b: [piece, lx, ly], w } with lengths fixed at full open. */
+const TABS = [
+  { a: ['E1', 8, 70], b: ['SE'], w: 16 }, { a: ['E2', 22, 46], b: ['E1'], w: 18 }, { a: ['E3', 20, 30], b: ['E2'], w: 18 },
+  { a: ['W1', 8, 70], b: ['SW'], w: 16 }, { a: ['W2', 22, 46], b: ['W1'], w: 18 }, { a: ['W3', 20, 30], b: ['W2'], w: 18 }
+];
+const GLUE = [{ wing: 'NE', x0: 92, x1: 124, page: 'R' }, { wing: 'SW', x0: 92, x1: 124, page: 'L' }];
+
+/* ===================== 10. Building the card ===================== */
+const PIECES = { wings: {}, flaps: {}, roofs: {}, roofBacks: {}, glows: [] };
+let coverParts, rightPage, leftPage, starSheet, greetLeaf, coverShadow, deskShadow;
+function frameAt180(id) {
+  const P = pagesAt(180), wg = WINGS.find(w => w.id === id);
+  if (wg) return wingFrame(wg, Math.PI / 2, Math.PI / 4);
+  const f = FL[id];
+  return flapFrame(f, Math.PI / 2, P);
+}
+function toLocal(F, p) { const d = sub(p, F.o); return [dot(d, F.u), dot(d, F.v)]; }
+function slot(spec, x, y, h) { spec.cuts.push({ d: 'M' + f1(x) + ' ' + f1(y) + 'L' + f1(x) + ' ' + f1(y + h), sw: 1.5 }); }
+
+function buildCard() {
+  // flap heights first: frames depend on them
+  const specs = {};
+  FLAPS.forEach(f => { const s = specs[f.id] = f.spec(); f.H = s.h; f.W = s.w; });
+  // resolve tab geometry at full open, then cut the matching slots
+  const wingSpecs = {};
+  WINGS.forEach(w => { wingSpecs[w.id] = wingSpec(w.motifs, 0, w.color); });
+  TABS.forEach(t => {                                       // tab ends: a slit on each piece, lengths set at full open
+    const Fa = frameAt180(t.a[0]), Fb = frameAt180(t.b[0]), nb = norm(cross(Fb.u, Fb.v));
+    const a1 = wpt(Fa, t.a[1], t.a[2]), a2 = wpt(Fa, t.a[1] + t.w, t.a[2]);
+    const onB = p => toLocal(Fb, madd(p, nb, -dot(sub(p, Fb.o), nb)));
+    t.A = [[t.a[1], t.a[2]], [t.a[1] + t.w, t.a[2]]];
+    t.B = [onB(a1), onB(a2)];
+    t.len = Math.max(len(sub(a1, wpt(Fb, t.B[0][0], t.B[0][1]))), len(sub(a2, wpt(Fb, t.B[1][0], t.B[1][1])))) * 1.16 + 1;
+    t.page = (FL[t.a[0]] || {}).page || 'R';
+    for (const [sp, e] of [[specs[t.a[0]] || wingSpecs[t.a[0]], t.A], [specs[t.b[0]] || wingSpecs[t.b[0]], t.B]])
+      sp.cuts.push({ d: 'M' + pt(e[0]) + 'L' + pt(e[1]), sw: 1.6 });
+  });
+  WINGS.forEach(w => {
+    const s = wingSpecs[w.id];
+    if (w.id === 'NE' || w.id === 'SW') slot(s, 4, 0, 196); else slot(s, 4, 214, 196);   // interlocking core slots
+    s.cuts[s.cuts.length - 1].sw = 1.1;
+    PIECES.wings[w.id] = mkSheet(s, { shadow: true, blur: 4 });
+  });
+  FLAPS.forEach(f => {
+    const s = specs[f.id];
+    if (!s.late) finishSpec(s);
+    PIECES.flaps[f.id] = mkSheet(s, { shadow: true, blur: f.H > 120 ? 4 : 2.5 });
+    if (f.roof) {
+      PIECES.roofs[f.id] = mkSheet(finishSpec(roofSpec(f.roof, f.page === 'L')), { shadow: true, blur: 2.5 });
+      PIECES.roofBacks[f.id] = mkSheet(finishSpec(roofBackSpec(f.roof)), {});
+    }
+    if (s.glow) {
+      const gx = c => f.page === 'L' ? s.w - c[0] : c[0];          // left-page glows face the viewer from the mirrored side
+      const g = mkLeaf('glow', s.w, s.h);
+      g.el.style.background = s.glow.map(c => 'radial-gradient(circle ' + c[2] + 'px at ' + gx(c) + 'px ' + c[1] + 'px, rgba(255,214,140,.98), rgba(255,170,70,.75) 45%, rgba(255,150,60,0) 100%)').join(',');
+      const sp = mkLeaf('glow', s.w + 40, 54);
+      sp.el.style.background = s.glow.slice(0, 3).map(c => 'radial-gradient(ellipse ' + (c[2] * 2.4) + 'px 30px at ' + (gx(c) + 20) + 'px 0px, rgba(255,196,120,.34), rgba(255,180,100,0) 100%)').join(',');
+      PIECES.glows.push({ id: f.id, g, sp, ph: Math.random() * 10 });
+    }
+  });
+  // folded tabs: two hinged strips each
+  TABS.concat(GLUE).forEach(t => {
+    t.w = t.w || (t.x1 - t.x0);
+    t.segs = [0, 1].map(() => { const L = mkLeaf('paper two', t.w, 10); L.el.style.backgroundColor = '#eae4d7'; L.el.style.boxShadow = 'inset 0 0 0 .7px rgba(112,94,70,.5), inset 0 -1.5px 0 rgba(112,94,70,.18)'; const sh = document.createElement('i'); sh.className = 'sh'; L.el.appendChild(sh); L.sh = sh; return L; });
+  });
+  GLUE.forEach(g => {                                        // glue feet sit under the wing at full open
+    const F = frameAt180(g.wing), a0 = wpt(F, g.x0, CORE.tiers[4].yb - 2), a1 = wpt(F, g.x1, CORE.tiers[4].yb - 2);
+    g.A = [[g.x0, CORE.tiers[4].yb - 2], [g.x1, CORE.tiers[4].yb - 2]];
+    g.G = [[a0[0], a0[1], 0.2], [a1[0], a1[1], 0.2]];
+    g.len = a0[2] - 0.2 + 2;
+  });
+  starSheet = mkSheet(finishSpec(starSpec()), { shadow: true, blur: 3 });
+  coverParts = buildCover();
+  rightPage = mkSheet(finishSpec(pageSpec('R')), { oneSided: true });
+  leftPage = mkSheet(finishSpec(pageSpec('L')), { oneSided: true });
+  coverShadow = mkLeaf('two', PAGE_W, PAGE_H);
+  coverShadow.el.style.cssText += ';background:radial-gradient(farthest-side, rgba(4,8,20,.55) 55%, rgba(4,8,20,0) 100%);';
+  deskShadow = mkLeaf('', PAGE_W + 60, PAGE_H + 60);
+  deskShadow.el.style.background = 'radial-gradient(farthest-side, rgba(0,3,10,.62) 70%, rgba(0,3,10,0) 100%)';
+  world.insertBefore(deskShadow.el, world.firstChild);
+  greetLeaf = mkLeaf('', 196, 146, floor);
+  greetLeaf.el.id = 'greeting';
+  // the base page and what lies on it render in their own context, beneath the sculpture
+  const toFloor = el => el && floor.appendChild(el);
+  toFloor(deskShadow.el); toFloor(rightPage.A.el); toFloor(coverShadow.el);
+  Object.values(PIECES.wings).forEach(S => toFloor(S.shadow.el));
+  toFloor(starSheet.shadow.el);
+  FLAPS.filter(f => f.page === 'R').forEach(f => { toFloor(PIECES.flaps[f.id].shadow.el); if (PIECES.roofs[f.id]) toFloor(PIECES.roofs[f.id].shadow.el); });
+  PIECES.glows.filter(g => FL[g.id].page === 'R').forEach(g => toFloor(g.sp.el));
+  floor.appendChild(greetLeaf.el);
+}
+
+/* Page interiors: hinge scores for every flap, glue feet, the gutter tab and a blind frame. */
+function pageSpec(side) {
+  const s = newSpec(PAGE_W, PAGE_H, side === 'R' ? '#f5f2eb' : '#f3efe6');
+  s.outline = rect(0, 0, PAGE_W, PAGE_H);
+  const lx = d => side === 'R' ? d : PAGE_W - d, ly = ys => YT + ys + HALF;
+  let tint = '<defs><linearGradient id="gut" x1="' + (side === 'R' ? 0 : 1) + '" y1="0" x2="' + (side === 'R' ? 1 : 0) + '" y2="0"><stop offset="0" stop-color="#6b5a44" stop-opacity=".16"/><stop offset=".05" stop-color="#6b5a44" stop-opacity="0"/></linearGradient></defs>' +
+    '<rect width="500" height="700" fill="url(#gut)"/>';
+  FLAPS.filter(f => f.page === side).forEach(f => {
+    const a = lx(f.x0), b = lx(f.x0 + f.W), y = ly(f.ys);
+    s.scores.push('M' + f1(Math.min(a, b) + 2) + ' ' + f1(y) + 'L' + f1(Math.max(a, b) - 2) + ' ' + f1(y));
+  });
+  GLUE.filter(g => g.page === side).forEach(g => {
+    const p = g.G.map(q => [lx(Math.abs(q[0])), q[1] + HALF]);
+    const dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], l = Math.hypot(dx, dy), nx = -dy / l * 16, ny = dx / l * 16;
+    const sg = side === 'R' ? -1 : 1;
+    tint += '<path d="' + poly([p[0], p[1], [p[1][0] + nx * sg, p[1][1] + ny * sg], [p[0][0] + nx * sg, p[0][1] + ny * sg]]) + '" fill="#eae4d7" stroke="rgba(112,94,70,.4)" stroke-width=".8"/>';
+  });
+  const gy = YT + HALF;
+  tint += '<path d="' + poly(side === 'R' ? [[0, gy - 26], [20, gy - 10], [20, gy + 10], [0, gy + 26]] : [[500, gy - 26], [480, gy - 10], [480, gy + 10], [500, gy + 26]]) + '" fill="#eae4d7" stroke="rgba(112,94,70,.4)" stroke-width=".8"/>';
+  s.tint = tint;
+  s.scores.push(rect(16, 16, 484, 684), rect(21, 21, 479, 679));
+  s.rim = 1.2;
+  return s;
+}
+
+/* ===================== 11. Pose: every piece from θ ===================== */
+const RP_Q = [0, 0, 0.3];
+let poseInfo = {};
+function knee(a, b, L, pref, cap) {
+  const d = sub(b, a), l = len(d), m = madd(a, d, 0.5);
+  if (l >= L - 0.01) return m;
+  let h = Math.sqrt(Math.max(0, L * L / 4 - l * l / 4));
+  h = Math.min(h, L * 0.36) * (cap == null ? 1 : cap);
+  let p = sub(pref, mul(d, dot(pref, d) / (l * l || 1)));
+  if (len(p) < 1e-4) p = cross(d, X);
+  return madd(m, norm(p), h);
+}
+function placeStrip(L, a1, a2, b1, b2, w) {
+  place(L, a1, mul(sub(a2, a1), 1 / w), mul(sub(b1, a1), 0.1));
+  let n = norm(cross(sub(a2, a1), sub(b1, a1)));
+  if (dot(n, LIGHT) < 0) n = mul(n, -1);
+  shadeFace(L, n, 0.04);
+}
+function tabStrip(t, A1, A2, B1, B2, up, th) {
+  const cap = sstep(25, 120, th);                      // a slack tab lies flat while the card is nearly shut
+  const K1 = knee(A1, B1, t.len, up, cap), K2 = knee(A2, B2, t.len, up, cap);
+  placeStrip(t.segs[0], A1, A2, K1, K2, t.w);
+  placeStrip(t.segs[1], K1, K2, B1, B2, t.w);
+}
+/* Panels that fold under the core may only rise as far as the real wing planes allow (bisection on φ). */
+function flapPhi(f, th, P, WF) {
+  let hi = Math.PI / 2 * sstep(f.rise[0], f.rise[1], th);
+  if (f.after && WF[f.after]) hi = Math.min(hi, WF[f.after].phi);   // a row never out-rises the row lying over it
+  if (!f.under || hi <= 0) return hi;
+  const sg = f.page === 'R' ? 1 : -1, ws = f.page === 'R' ? [WF.NE, WF.SE] : [WF.NW, WF.SW];
+  const ns = ws.map(W => { let n = norm(cross(W.u, W.v)); return dot(n, W.Sd) * sg < 0 ? mul(n, -1) : n; });
+  const probes = [[0, 6], [f.W * 0.42, 0], [f.W, f.H * 0.45], [f.W * 0.75, f.H * 0.2], [0, f.H * 0.5]];
+  const ok = phi => {
+    const F = flapFrame(f, phi, P);
+    return probes.every(q => { const p = wpt(F, q[0], q[1]); return ws.every((W, i) => dot(sub(p, W.o), ns[i]) > 4); });
+  };
+  if (ok(hi)) return hi;
+  let lo = 0;
+  for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+  return lo;
+}
+
+function pose(th) {
+  const P = pagesAt(th), { eps, sig } = coreAngles(th, P);
+  const frames = {};
+  poseInfo = { th, eps, sig, P };
+  /* pages and cover laminate */
+  placeSheet(rightPage, [0, -HALF, 0], X, Y);
+  const uL = P.uL, cO = add(P.hinge, [0, -HALF, 0]), cR = add(cO, add(mul(uL, RO[0]), mul(Y, RO[1])));
+  placeSheet(coverParts.outer, cO, uL, Y);
+  placeSheet(coverParts.sec, madd(cR, P.nL, 1.5), uL, Y);
+  place(coverParts.back, madd(cR, P.nL, 2.5), uL, Y);
+  place(coverParts.innerBack, madd(cO, P.nL, 3.1), uL, Y);
+  placeSheet(leftPage, madd(madd(cO, P.nL, LAM - THICK / 2), uL, PAGE_W), mul(uL, -1), Y);
+  const E = coverParts.edges, lam = mul(P.nL, LAM / 10);
+  place(E[0], madd(cO, uL, PAGE_W), mul(Y, PAGE_H / 10), lam);
+  place(E[1], cO, mul(uL, PAGE_W / 10), lam);
+  place(E[2], madd(cO, Y, PAGE_H), mul(uL, PAGE_W / 10), lam);
+  shadeFace(E[0], norm(uL)); shadeFace(E[1], N); shadeFace(E[2], S);
+  /* soft shadows of the cover and the whole card */
+  {
+    const lm = LIGHT[2], q = 0.35, pr = p => madd(p, LIGHT, -(p[2] - q) / lm), dr = d => madd(d, LIGHT, -d[2] / lm);
+    place(coverShadow, pr(cO), dr(uL), dr(Y));
+    setOp(coverShadow, 0.55 * Math.pow(Math.sin(th * D2R), 0.8) * sstep(4, 30, th));
+    const xmin = Math.min(0, PAGE_W * Math.cos(th * D2R));
+    place(deskShadow, [xmin - 30, -HALF - 26, -0.9], mul(X, (PAGE_W - xmin + 60) / (PAGE_W + 60)), Y);
+  }
+  /* core: two slotted sheets, four half-wings */
+  WINGS.forEach((w, i) => {
+    const F = wingFrame(w, eps, sig), S = PIECES.wings[w.id];
+    frames[w.id] = F;
+    placeSheet(S, F.o, F.u, F.v);
+    castShadow(S, RP_Q, Z, 0.30, 0.3 + i * 0.04);
+  });
+  /* star on its V-fold stem: rises and turns to face the viewer last */
+  {
+    const T = frames.NE.T, Sd = frames.NE.Sd, lam2 = sstep(156, 179.5, th), b = Math.PI / 2 * (1 - lam2);
+    const us = add(mul(Sd, Math.cos(b)), mul(S, Math.sin(b)));
+    const B = madd(madd(FOOT, T, CORE.H - 52 + 36 * lam2), Sd, -2.6 * (1 - lam2));
+    placeSheet(starSheet, madd(madd(B, us, -40), T, 104), us, mul(T, -1));
+    castShadow(starSheet, RP_Q, Z, 0.22, 0.5);
+    frames.star = { o: starSheet.o, u: us, v: mul(T, -1) };
+  }
+  /* flaps, roofs, candle glow */
+  FLAPS.forEach((f, i) => {
+    const phi = flapPhi(f, th, P, frames), F = flapFrame(f, phi, P), S = PIECES.flaps[f.id];
+    F.phi = phi; frames[f.id] = F;
+    placeSheet(S, F.o, F.u, F.v);
+    const q = f.page === 'R' ? RP_Q : madd(P.inner, P.nL, 0.3), m = f.page === 'R' ? Z : P.nL;
+    castShadow(S, q, m, f.under ? 0.30 : 0.26, 0.42 + i * 0.03);
+    if (f.roof) {
+      const R = PIECES.roofs[f.id], RB = PIECES.roofBacks[f.id], sg = f.page === 'R' ? 1 : -1, k = phi / (Math.PI / 2), uu = norm(F.u);
+      const dir = rot(F.up, uu, sg * k * 40 * D2R), eave = madd(F.o, F.u, -6);
+      placeSheet(R, eave, F.u, dir);
+      const nR = norm(cross(F.u, dir));                     // folded roof: the back slope hinges on the ridge
+      placeSheet(RB, madd(madd(eave, dir, ROOF_D), nR, 1.1 * (1 - k)), F.u, rot(dir, uu, sg * lerp(180, 80, k) * D2R));
+      castShadow(R, q, m, 0.24, 0.9 + i * 0.03);
+    }
+  });
+  PIECES.glows.forEach(g => {
+    const F = frames[g.id], f = FL[g.id], n = norm(cross(F.u, F.v)), y = YT + f.ys + 1.5;
+    if (f.page === 'R') { place(g.g, madd(F.o, n, -1.3), F.u, F.v); place(g.sp, [f.x0 - 20, y, 0.5], X, Y); }
+    else {
+      place(g.g, madd(madd(F.o, n, 1.3), F.u, f.W), mul(F.u, -1), F.v);
+      place(g.sp, madd(add(madd(P.inner, P.uL, f.x0 + f.W + 20), [0, y, 0]), P.nL, 0.5), mul(P.uL, -1), Y);
+    }
+    g.lit = Math.sin(F.phi) * sstep(120, 175, th);
+  });
+  /* folded tabs between panels, and the glue tabs that anchor the core to the pages */
+  TABS.forEach(t => {
+    const Fa = frames[t.a[0]], Fb = frames[t.b[0]];
+    tabStrip(t, wpt(Fa, t.A[0][0], t.A[0][1]), wpt(Fa, t.A[1][0], t.A[1][1]), wpt(Fb, t.B[0][0], t.B[0][1]), wpt(Fb, t.B[1][0], t.B[1][1]), t.page === 'R' ? Z : P.nL, th);
+  });
+  GLUE.forEach(g => {
+    const F = frames[g.wing], A1 = wpt(F, g.A[0][0], g.A[0][1]), A2 = wpt(F, g.A[1][0], g.A[1][1]);
+    const G = g.G.map(q => g.page === 'R' ? q : madd(add(madd(P.inner, P.uL, -q[0]), [0, q[1], 0]), P.nL, 0.2));
+    tabStrip(g, A1, A2, G[0], G[1], g.page === 'R' ? Z : P.nL, th);
+  });
+  /* greeting lies flat on the lower right page */
+  place(greetLeaf, [276, 178, 0.6], X, Y);
+  poseInfo.frames = frames;
+}
+
+/* ===================== 12. Camera ===================== */
+const stage = document.getElementById('stage');
+const PERSP = 2600;                                   // perspective distance in world units (scaled with the fit)
+const CAM = { orbit: 0, tilt: 0, orbitT: 0, tiltT: 0, parX: 0, parY: 0, parXT: 0, parYT: 0 };
+const VIEW = { s: 1, ox: 0, oy: 0, tr: '', per: '', ori: '', C: null, elev: 90, orbit: 0 };
+function baseCam(th) {
+  const k = sstep(4, 178, th), k2 = sstep(0, 176, th);
+  return { elev: lerp(90, 53, k), target: [lerp(PAGE_W / 2, 0, k2), lerp(0, 26, k2), lerp(6, 110, k2)] };
+}
+function project(p, target, orbit, elev) {
+  const q = sub(p, target), o = orbit * D2R, co = Math.cos(o), so = Math.sin(o);
+  const x1 = q[0] * co - q[1] * so, y1 = q[0] * so + q[1] * co;
+  const a = (90 - elev) * D2R, ca = Math.cos(a), sa = Math.sin(a);
+  const y2 = y1 * ca - q[2] * sa, z2 = y1 * sa + q[2] * ca, f = PERSP / Math.max(200, PERSP - z2);
+  return [x1 * f, y2 * f];
+}
+function toScreen(p) { const q = project(p, VIEW.C.target, VIEW.orbit, VIEW.elev); return [VIEW.ox + q[0] * VIEW.s, VIEW.oy + q[1] * VIEW.s]; }
+function cardOutline() {                               // projected quads of the base page and the cover, for hit tests
+  const P = poseInfo.P, cO = add(P.hinge, [0, -HALF, 0]);
+  const rp = [[0, -HALF, 0], [PAGE_W, -HALF, 0], [PAGE_W, HALF, 0], [0, HALF, 0]];
+  const cv = [cO, madd(cO, P.uL, PAGE_W), madd(madd(cO, P.uL, PAGE_W), Y, PAGE_H), madd(cO, Y, PAGE_H)];
+  return [rp.map(toScreen), cv.map(toScreen)];
+}
+function inPoly(pt, ps) {
+  let c = false;
+  for (let i = 0, j = ps.length - 1; i < ps.length; j = i++) {
+    if ((ps[i][1] > pt[1]) !== (ps[j][1] > pt[1]) && pt[0] < (ps[j][0] - ps[i][0]) * (pt[1] - ps[i][1]) / (ps[j][1] - ps[i][1]) + ps[i][0]) c = !c;
+  }
+  return c;
+}
+function updateCamera(th) {
+  const C = baseCam(th), f = poseInfo.frames, P = poseInfo.P, cO = add(P.hinge, [0, -HALF, 0]);
+  const pts = [[0, -HALF, 0], [PAGE_W, -HALF, 0], [0, HALF, 0], [PAGE_W, HALF, 0], cO, madd(cO, P.uL, PAGE_W), madd(cO, Y, PAGE_H), madd(madd(cO, P.uL, PAGE_W), Y, PAGE_H)];
+  if (f.star) pts.push(wpt(f.star, 40, -6));
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of pts) {
+    const q = project(p, C.target, CAM.orbit, clamp(C.elev + CAM.tilt, 30, 90));
+    x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
+  }
+  const W = innerWidth, H = innerHeight, top = H > 640 ? 34 : 22, bot = 72;
+  const aw = W - 24, ah = Math.max(120, H - top - bot);
+  const s = Math.min(1.45, 0.965 * Math.min(aw / (x1 - x0), ah / (y1 - y0)));
+  const ox = W / 2 - s * (x0 + x1) / 2, oy = top + ah / 2 - s * (y0 + y1) / 2;
+  const orbit = CAM.orbit + CAM.parX, elev = clamp(C.elev + CAM.tilt + CAM.parY, 30, 90);
+  Object.assign(VIEW, { s, ox, oy, C, elev, orbit });
+  const tr = 'translate3d(' + r4(ox) + 'px,' + r4(oy) + 'px,0) scale(' + r4(s) + ') rotateX(' + r4(90 - elev) + 'deg) rotateZ(' + r4(orbit) +
+    'deg) translate3d(' + r4(-C.target[0]) + 'px,' + r4(-C.target[1]) + 'px,' + r4(-C.target[2]) + 'px)';
+  if (tr !== VIEW.tr) { VIEW.tr = tr; world.style.transform = tr; floor.style.transform = tr; }
+  const per = r4(PERSP * s) + 'px', ori = r4(ox) + 'px ' + r4(oy) + 'px';
+  if (per !== VIEW.per) { VIEW.per = per; stage.style.perspective = per; }
+  if (ori !== VIEW.ori) { VIEW.ori = ori; stage.style.perspectiveOrigin = ori; }
+  const c = toScreen([lerp(PAGE_W / 2, 0, sstep(0, 180, th)), 20, 0]);
+  stage.style.setProperty('--pool-x', r4(c[0]) + 'px');
+  stage.style.setProperty('--pool-y', r4(c[1]) + 'px');
+  stage.style.setProperty('--pool-w', r4(s * lerp(560, 900, sstep(0, 180, th))) + 'px');
+  stage.style.setProperty('--pool-h', r4(s * lerp(620, 560, sstep(0, 180, th))) + 'px');
+}
+
+/* ===================== 13. The single animation loop ===================== */
+const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+let reduced = !!RM.matches;
+const ST = { th: 0, anim: null, drawn: -1, camDirty: true, revealT: 0, open: false, lastT: 0 };
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let rafId = 0;
+const hooks = [];                                     // per-frame extras (greeting, candles, snow); return true while busy
+function kick() { if (!rafId) rafId = requestAnimationFrame(frame); }
+function animateTo(to, dur) {
+  const from = ST.th;
+  if (Math.abs(to - from) < 0.01) { ST.th = to; ST.anim = null; settle(); kick(); return; }
+  if (dur == null) dur = reduced ? 420 : 700 + 2900 * Math.abs(to - from) / 180;
+  ST.anim = { from, to, t0: performance.now(), dur };
+  kick();
+}
+function frame(now) {
+  rafId = 0;
+  const dt = ST.lastT ? Math.min(0.05, (now - ST.lastT) / 1000) : 0.016;
+  ST.lastT = now;
+  let busy = false;
+  if (ST.anim) {
+    const a = ST.anim, t = clamp((now - a.t0) / a.dur, 0, 1);
+    ST.th = lerp(a.from, a.to, ease(t));
+    if (t >= 1) { ST.th = a.to; ST.anim = null; settle(); } else busy = true;
+  }
+  const open = ST.th >= 179.95;
+  const k = 1 - Math.exp(-dt * 14);
+  let camMoved = false;
+  for (const [cur, tgt] of [['orbit', open ? CAM.orbitT : 0], ['tilt', open ? CAM.tiltT : 0], ['parX', open ? CAM.parXT : 0], ['parY', open ? CAM.parYT : 0]]) {
+    const d = tgt - CAM[cur];
+    if (Math.abs(d) > 0.01) { CAM[cur] += d * k; camMoved = true; } else if (d !== 0) { CAM[cur] = tgt; camMoved = true; }
+  }
+  if (!open) { CAM.orbitT = CAM.orbitT * (1 - k); CAM.tiltT = CAM.tiltT * (1 - k); }
+  if (ST.th !== ST.drawn) { pose(ST.th); ST.drawn = ST.th; ST.camDirty = true; }
+  if (ST.camDirty || camMoved) { updateCamera(ST.th); ST.camDirty = false; }
+  busy = busy || camMoved;
+  for (const h of hooks) busy = h(now, dt) || busy;
+  if (busy) kick(); else ST.lastT = 0;
+}
+function settle() {
+  const open = ST.th >= 179.95;
+  if (open !== ST.open) { ST.open = open; ST.revealT = performance.now(); }
+  if (typeof onStateChange === 'function') onStateChange();
+}
+
+/* ===================== 14. Touch, mouse and keyboard ===================== */
+let PTR = null;
+const isOpen = () => ST.th >= 179.95;
+const heading = () => ST.anim ? ST.anim.to : (ST.th >= 90 ? 180 : 0);
+function toggle() { animateTo(heading() === 180 ? 0 : 180); }
+function replay() {
+  ST.anim = null; ST.th = 0; ST.open = false; settle(); kick();
+  setTimeout(() => animateTo(180, reduced ? 600 : 4800), reduced ? 0 : 380);
+}
+function onCard(x, y) {
+  const [rp, cv] = cardOutline();
+  if (inPoly([x, y], rp) || inPoly([x, y], cv)) return true;
+  const f = poseInfo.frames, q = [wpt(f.star, 40, -6), wpt(f.NE, CORE.tiers[4].W, CORE.tiers[4].yb), wpt(f.NW, CORE.tiers[4].W, CORE.tiers[4].yb),
+    wpt(f.SE, CORE.tiers[4].W, CORE.tiers[4].yb), wpt(f.SW, CORE.tiers[4].W, CORE.tiers[4].yb)].map(toScreen);
+  const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+  return x > Math.min(...xs) - 10 && x < Math.max(...xs) + 10 && y > Math.min(...ys) - 10 && y < Math.max(...ys) + 10;
+}
+const pagePx = () => Math.max(140, VIEW.s * PAGE_W * 0.85);
+stage.addEventListener('pointerdown', e => {
+  if (PTR || e.button > 0) return;
+  try { stage.setPointerCapture(e.pointerId); } catch (_) { /* older engines */ }
+  const ys = cardOutline().flat().map(q => q[1]), top = Math.min(...ys), bot = Math.max(...ys);
+  PTR = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, mode: null,
+    th0: ST.th, o0: CAM.orbitT, t0: CAM.tiltT, vx: 0, vy: 0, hist: [[performance.now(), e.clientX, e.clientY]],
+    top: e.clientY < top + (bot - top) * 0.36, anim: ST.anim };
+  hideHint();
+});
+stage.addEventListener('pointermove', e => {
+  if (!PTR) { if (e.pointerType === 'mouse') parallax(e.clientX, e.clientY); return; }
+  if (e.pointerId !== PTR.id) return;
+  const now = performance.now();
+  PTR.x = e.clientX; PTR.y = e.clientY; PTR.t = now;
+  PTR.hist.push([now, PTR.x, PTR.y]); if (PTR.hist.length > 12) PTR.hist.shift();
+  const dx = PTR.x - PTR.x0, dy = PTR.y - PTR.y0;
+  if (!PTR.moved) {
+    if (Math.hypot(dx, dy) < 8) return;
+    PTR.moved = true; stage.classList.add('drag');
+    ST.anim = null;                                   // the hand takes over from any fold in progress
+    PTR.mode = isOpen() ? 'orbit' : 'scrub'; PTR.th0 = ST.th;
+    PTR.x0 = PTR.x; PTR.y0 = PTR.y;
+    return;
+  }
+  if (PTR.mode === 'scrub') { ST.th = clamp(PTR.th0 - dx / pagePx() * 180, 0, 180); }
+  else { CAM.orbitT = clamp(PTR.o0 + dx * 0.11, -25, 25); CAM.tiltT = clamp(PTR.t0 + dy * 0.09, -17, 15); }
+  kick();
+});
+function endPtr(e, cancelled) {
+  if (!PTR || e.pointerId !== PTR.id) return;
+  const p = PTR; PTR = null; stage.classList.remove('drag');
+  {                                                     // release velocity over the last ~100 ms (px/ms)
+    const now = performance.now(), h = p.hist;
+    let k = h.length - 1; while (k > 0 && now - h[k - 1][0] <= 110) k--;
+    const q = h[Math.max(0, k - 1)], dt = Math.max(16, now - q[0]);
+    p.vx = (p.x - q[1]) / dt; p.vy = (p.y - q[2]) / dt;
+  }
+  if (!p.moved) {                                     // a tap: moved less than 8 px
+    if (!cancelled && onCard(p.x0, p.y0)) toggle();
+    return;
+  }
+  const dx = p.x - p.x0, dy = p.y - p.y0;
+  if (!cancelled && p.top && dy > 60 && p.vy > 0.55 && dy > Math.abs(dx) * 1.3) {   // downward fling from the top closes
+    CAM.tiltT = p.t0; ST.th = p.th0;
+    animateTo(0); return;
+  }
+  if (p.mode === 'scrub') {
+    if (p.vx < -0.45) animateTo(180);
+    else if (p.vx > 0.45) animateTo(0);
+    else if (ST.th > 177) animateTo(180, 220);
+    else if (ST.th < 3) animateTo(0, 220);
+    else settle();
+  } else settle();
+}
+stage.addEventListener('pointerup', e => endPtr(e, false));
+stage.addEventListener('pointercancel', e => endPtr(e, true));
+stage.addEventListener('lostpointercapture', e => endPtr(e, false));
+function parallax(x, y) {
+  if (reduced || !isOpen()) { CAM.parXT = CAM.parYT = 0; return; }
+  CAM.parXT = (x / innerWidth - 0.5) * 6;
+  CAM.parYT = (y / innerHeight - 0.5) * 3.5;
+  kick();
+}
+stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !PTR) { CAM.parXT = CAM.parYT = 0; kick(); } });
+stage.addEventListener('keydown', e => {
+  const open = isOpen();
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const dir = e.key === 'ArrowLeft' ? 1 : -1;
+    if (open && !e.shiftKey) CAM.orbitT = clamp(CAM.orbitT - dir * 5, -25, 25);
+    else { ST.anim = null; ST.th = clamp(ST.th + dir * 9, 0, 180); settle(); }
+    kick();
+  } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && open) {
+    e.preventDefault(); CAM.tiltT = clamp(CAM.tiltT + (e.key === 'ArrowUp' ? -3 : 3), -17, 15); kick();
+  } else if (e.key === 'Escape' || e.key === 'Home') animateTo(0);
+  else if (e.key === 'End') animateTo(180);
+  hideHint();
+});
+
+const $ = id => document.getElementById(id);
+const bOpen = $('bOpen');
+$('bOpen').addEventListener('click', () => { toggle(); hideHint(); });
+$('bReplay').addEventListener('click', () => { replay(); hideHint(); });
+function onStateChange() {
+  const closing = heading() === 180;
+  const lbl = closing ? 'Close' : 'Open';
+  bOpen.querySelector('.lbl').textContent = lbl;
+  bOpen.setAttribute('aria-label', lbl + ' card');
+  stage.setAttribute('aria-label', 'A white paper pop-up Christmas card, ' + (isOpen() ? 'open' : ST.th < 1 ? 'closed' : 'part open') +
+    '. Press Enter to ' + (closing ? 'close' : 'open') + ' it; arrow keys fold it' + (isOpen() ? ' or look around' : '') + '.');
+}
+let hintGone = false;
+function hideHint() { if (!hintGone) { hintGone = true; $('hint').style.opacity = 0; } }
+
+/* ===================== 15. Greeting: storage, link, editor ===================== */
+const DEFAULT_MSG = 'Wishing you a gentle,\nglowing Christmas\nand a bright New Year';
+const KEY = 'whitePaperTree.greeting.v1';
+const store = {
+  get() { try { return window.localStorage ? window.localStorage.getItem(KEY) : null; } catch (_) { return null; } },
+  set(v) { try { window.localStorage.setItem(KEY, v); return window.localStorage.getItem(KEY) === v; } catch (_) { return false; } }
+};
+const clean = t => String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').slice(0, 160);
+function fromHash() {
+  const m = /[#&]msg=([^&]*)/.exec(location.hash || '');
+  if (!m) return null;
+  try { return clean(decodeURIComponent(m[1].replace(/\+/g, '%20'))); } catch (_) { return null; }
+}
+let greeting = DEFAULT_MSG;
+{ const h = fromHash(), s = store.get(); greeting = h != null ? h : s != null ? clean(s) : DEFAULT_MSG; }
+function renderGreeting() {
+  const el = greetLeaf.el;
+  el.textContent = greeting.trim() ? greeting : ' ';           // plain text only, never markup
+  let fs = 30;
+  const over = () => el.scrollHeight > greetLeaf.h + 1 || el.scrollWidth > greetLeaf.w + 1;
+  el.style.lineHeight = '1.2'; el.style.whiteSpace = 'pre'; el.style.fontSize = fs + 'px';
+  while (fs > 16 && over()) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  if (over()) { el.style.whiteSpace = 'pre-wrap'; while (fs > 11 && over()) { fs -= 1; el.style.fontSize = fs + 'px'; } }
+}
+hooks.push(now => {
+  if (!isOpen()) { setOp(greetLeaf, 0); return false; }
+  const t = reduced ? 1 : clamp((now - ST.revealT - 250) / 1700, 0, 1);
+  setOp(greetLeaf, t > 0 ? 1 : 0);
+  greetLeaf.el.style.setProperty('--reveal', (t * 108).toFixed(1) + '%');
+  return t < 1;
+});
+const ed = $('editor'), edText = $('edText'), edCount = $('edCount');
+let lastFocus = null;
+const updCount = () => { edCount.textContent = (160 - edText.value.length) + ' characters left'; };
+function openEditor() {
+  lastFocus = document.activeElement;
+  edText.value = greeting; updCount();
+  ed.classList.add('on');
+  setTimeout(() => { edText.focus(); edText.setSelectionRange(edText.value.length, edText.value.length); }, 30);
+  if (heading() !== 180) animateTo(180);
+}
+function closeEditor() { ed.classList.remove('on'); try { (lastFocus && lastFocus.focus ? lastFocus : stage).focus(); } catch (_) { } }
+edText.addEventListener('input', updCount);
+$('edForm').addEventListener('submit', e => {
+  e.preventDefault();
+  greeting = clean(edText.value);
+  renderGreeting();
+  const saved = store.set(greeting);
+  if (/[#&]msg=/.test(location.hash)) { try { history.replaceState(null, '', '#msg=' + encodeURIComponent(greeting)); } catch (_) { } }
+  closeEditor();
+  toast(saved ? 'Greeting saved' : 'Greeting updated (this browser will not keep it)');
+  ST.revealT = performance.now(); kick();
+});
+$('edCancel').addEventListener('click', closeEditor);
+ed.addEventListener('pointerdown', e => { if (e.target === ed) closeEditor(); });
+ed.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEditor(); }
+  if (e.key === 'Tab') {                                       // keep focus inside the dialog
+    const f = [edText, $('edCancel'), ed.querySelector('.primary')], i = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+  }
+});
+$('bEdit').addEventListener('click', openEditor);
+function legacyCopy(t) {
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  ta.remove();
+  return ok;
+}
+$('bLink').addEventListener('click', async () => {
+  const hash = '#msg=' + encodeURIComponent(greeting), url = location.href.split('#')[0] + hash;
+  try { history.replaceState(null, '', hash); } catch (_) { }
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(url); ok = true; } } catch (_) { ok = false; }
+  if (!ok) ok = legacyCopy(url);
+  toast(ok ? 'Link copied: it opens with your greeting' : 'Could not copy: the link is in the address bar');
+});
+window.addEventListener('hashchange', () => { const h = fromHash(); if (h != null) { greeting = h; renderGreeting(); ST.revealT = performance.now(); kick(); } });
+let toastTimer = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ===================== 16. Snow and candlelight ===================== */
+const snowC = $('snow'), sctx = snowC.getContext('2d');
+let snowOn = true, flickerOn = true, flakes = [], SW = 0, SH = 0, SDPR = 1, snowDrawn = false;
+const newFlake = any => { const d = Math.random(); return { x: Math.random() * SW, y: any ? Math.random() * SH : -6, r: 0.6 + d * 2, v: 12 + d * 30, ph: Math.random() * 6.3, a: 0.3 + d * 0.5 }; };
+function sizeSnow() {
+  SDPR = Math.min(1.5, window.devicePixelRatio || 1); SW = innerWidth; SH = innerHeight;
+  snowC.width = Math.round(SW * SDPR); snowC.height = Math.round(SH * SDPR);
+  const n = Math.min(90, Math.round(SW * SH / 14000));        // density cap
+  flakes = flakes.slice(0, n);
+  while (flakes.length < n) flakes.push(newFlake(true));
+  snowDrawn = true;
+}
+hooks.push((now, dt) => {
+  if (!snowOn || reduced) { if (snowDrawn) { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, snowC.width, snowC.height); snowDrawn = false; } return false; }
+  sctx.setTransform(SDPR, 0, 0, SDPR, 0, 0); sctx.clearRect(0, 0, SW, SH); sctx.fillStyle = '#f4f7ff';
+  for (const f of flakes) {
+    f.y += f.v * dt; f.x += Math.sin(now / 1400 + f.ph) * f.r * 5 * dt;
+    if (f.y > SH + 4) Object.assign(f, newFlake(false));
+    sctx.globalAlpha = f.a; sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, 6.2832); sctx.fill();
+  }
+  snowDrawn = true;
+  return true;
+});
+hooks.push(now => {
+  let busy = false;
+  const live = flickerOn && !reduced;
+  for (const g of PIECES.glows) {
+    let k = g.lit || 0;
+    if (k > 0.002 && live) { const t = now / 1000 + g.ph; k *= 0.86 + 0.08 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 15.7 + 1.3); busy = true; }
+    else k *= 0.93;
+    setOp(g.g, k); setOp(g.sp, k);
+  }
+  return busy;
+});
+function pressToggle(btn, on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+$('bSnow').addEventListener('click', () => { snowOn = !snowOn; pressToggle($('bSnow'), snowOn); kick(); });
+$('bFlicker').addEventListener('click', () => { flickerOn = !flickerOn; pressToggle($('bFlicker'), flickerOn); kick(); });
+function applyMotionPref() {
+  reduced = !!RM.matches;
+  pressToggle($('bSnow'), snowOn && !reduced); pressToggle($('bFlicker'), flickerOn && !reduced);
+  $('bSnow').disabled = $('bFlicker').disabled = reduced;
+  kick();
+}
+if (RM.addEventListener) RM.addEventListener('change', applyMotionPref); else if (RM.addListener) RM.addListener(applyMotionPref);
+window.addEventListener('resize', () => { sizeSnow(); ST.camDirty = true; kick(); });
+
+/* ===================== 17. Start ===================== */
+buildCard();
+renderGreeting();
+sizeSnow();
+applyMotionPref();
+pose(0); ST.drawn = 0; updateCamera(0);
+onStateChange();
+kick();
+
+
 </script>
 </body>
 </html>
